@@ -515,11 +515,15 @@ name = "shared"
 version = "0.1.0"
 source = { editable = "packages/shared" }
 dependencies = [
+    { name = "pydantic" },
     { name = "sqlalchemy", extra = ["asyncio"] },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.50" }]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.13.4" },
+    { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.50" },
+]
 
 [[package]]
 name = "sqlalchemy"
