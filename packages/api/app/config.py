@@ -9,6 +9,10 @@ class Settings(BaseSettings):
     )
 
     database_url: str
+    jwt_secret: str
+    jwt_algorithm: str = "HS256"
+    access_token_minutes: int = 15
+    refresh_token_days: int = 7
 
 
 settings = Settings()

@@ -10,6 +10,7 @@ from shared.models._columns import uuid_pk
 if TYPE_CHECKING:
     from shared.models.visit import Visit
     from shared.models.audit_log import AuditLog
+    from shared.models.refresh_token import RefreshToken
 
 
 class User(Base, TimestampMixin):
@@ -23,3 +24,6 @@ class User(Base, TimestampMixin):
 
     visits: Mapped[list["Visit"]] = relationship(back_populates="clinician")
     audit_logs: Mapped[list["AuditLog"]] = relationship(back_populates="user")
+    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )

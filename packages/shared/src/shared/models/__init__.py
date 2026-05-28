@@ -5,6 +5,7 @@ from shared.models.visit import Visit
 from shared.models.analysis import Analysis
 from shared.models.result import Result
 from shared.models.audit_log import AuditLog
+from shared.models.refresh_token import RefreshToken
 
 __all__ = [
     "Base",
@@ -14,4 +15,5 @@ __all__ = [
     "Analysis",
     "Result",
     "AuditLog",
+    "RefreshToken",
 ]
