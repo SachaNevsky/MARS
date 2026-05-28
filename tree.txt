@@ -1,0 +1,174 @@
+.
+|   .env
+|   .gitignore
+|   docker-compose.yml
+|   pyproject.toml
+|   uv.lock
+|   
++---.venv
+|   |   .gitignore
+|   |   .lock
+|   |   CACHEDIR.TAG
+|   |   pyvenv.cfg
+|   |   
+|   +---include
+|   |   \---site
+|   |       \---python3.14
+|   |           \---greenlet
+|   |                   greenlet.h
+|   |                   
+|   +---Lib
+|   |   ...
+|   |               
+|   \---Scripts
+|           activate
+|           activate.bat
+|           activate.csh
+|           activate.fish
+|           activate.nu
+|           activate.ps1
+|           activate_this.py
+|           deactivate.bat
+|           dotenv.exe
+|           fastapi.exe
+|           idna.exe
+|           pydoc.bat
+|           python.exe
+|           pythonw.exe
+|           uvicorn.exe
+|           watchfiles.exe
+|           websockets.exe
+|           
++---frontend
+|   |   eslint.config.js
+|   |   index.html
+|   |   package-lock.json
+|   |   package.json
+|   |   README.md
+|   |   tsconfig.app.json
+|   |   tsconfig.json
+|   |   tsconfig.node.json
+|   |   vite.config.ts
+|   |   
+|   +---node_modules
+|   |   ...
+|   |               
+|   +---public
+|   |       favicon.svg
+|   |       icons.svg
+|   |       
+|   \---src
+|       |   index.css
+|       |   main.tsx
+|       |   
+|       +---app
+|       |       .gitkeep
+|       |       providers.tsx
+|       |       RootLayout.tsx
+|       |       router.tsx
+|       |       
+|       +---assets
+|       |       hero.png
+|       |       react.svg
+|       |       vite.svg
+|       |       
+|       +---features
+|       |   +---analyses
+|       |   |       .gitkeep
+|       |   |       
+|       |   +---auth
+|       |   |       .gitkeep
+|       |   |       LoginPage.tsx
+|       |   |       
+|       |   +---patients
+|       |   |       .gitkeep
+|       |   |       api.ts
+|       |   |       PatientDetailPage.tsx
+|       |   |       PatientListPage.tsx
+|       |   |       
+|       |   \---visits
+|       |           .gitkeep
+|       |           VisitPage.tsx
+|       |           
+|       +---shared
+|       |   +---api
+|       |   |       .gitkeep
+|       |   |       client.ts
+|       |   |       
+|       |   +---components
+|       |   |       .gitkeep
+|       |   |       NavBar.tsx
+|       |   |       
+|       |   \---hooks
+|       |           .gitkeep
+|       |           
+|       \---types
+|               .gitkeep
+|               models.ts
+|               
+\---packages
+    +---api
+    |   |   .python-version
+    |   |   pyproject.toml
+    |   |   README.md
+    |   |   
+    |   +---.venv
+    |   |   |   .gitignore
+    |   |   |   .lock
+    |   |   |   CACHEDIR.TAG
+    |   |   |   pyvenv.cfg
+    |   |   |   
+    |   |   +---include
+    |   |   |   \---site
+    |   |   |       \---python3.12
+    |   |   |           \---greenlet
+    |   |   |                   greenlet.h
+    |   |   |                   
+    |   |   +---Lib
+    |   |   |   ...
+    |   |   |               
+    |   |   \---Scripts
+    |   |           activate
+    |   |           activate.bat
+    |   |           activate.csh
+    |   |           activate.fish
+    |   |           activate.nu
+    |   |           activate.ps1
+    |   |           activate_this.py
+    |   |           deactivate.bat
+    |   |           dotenv.exe
+    |   |           fastapi.exe
+    |   |           idna.exe
+    |   |           pydoc.bat
+    |   |           python.exe
+    |   |           pythonw.exe
+    |   |           uvicorn.exe
+    |   |           watchfiles.exe
+    |   |           websockets.exe
+    |   |           
+    |   +---app
+    |   |   |   config.py
+    |   |   |   database.py
+    |   |   |   main.py
+    |   |   |   
+    |   |   \---__pycache__
+    |   |           config.cpython-312.pyc
+    |   |           config.cpython-314.pyc
+    |   |           database.cpython-312.pyc
+    |   |           database.cpython-314.pyc
+    |   |           main.cpython-312.pyc
+    |   |           main.cpython-314.pyc
+    |   |           
+    |   \---__pycache__
+    |           main.cpython-312.pyc
+    |           
+    \---shared
+        |   .python-version
+        |   pyproject.toml
+        |   README.md
+        |   
+        \---src
+            \---shared
+                    py.typed
+                    __init__.py
+                    
