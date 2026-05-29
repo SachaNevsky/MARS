@@ -14,5 +14,9 @@ class Settings(BaseSettings):
     access_token_minutes: int = 15
     refresh_token_days: int = 7
 
+    # Cookie settings — overridden via env for production.
+    cookie_secure: bool = False  # True over HTTPS only
+    cookie_samesite: str = "lax"  # "lax" | "strict" | "none"
+
 
 settings = Settings()

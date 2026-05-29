@@ -1,32 +1,30 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.ext.asyncio import AsyncSession
 import jwt
+from fastapi import Cookie, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth.cookies import ACCESS_COOKIE
 from app.config import settings
 from app.database import get_db
 from shared.models import User
 from shared.security import decode_token
 
-# tokenUrl is purely for the FastAPI /docs UI - it tells the docs page
-# where the login form should POST. It does NOT define the actual route.
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
-
 
 async def get_current_user(
-    token: Annotated[str, Depends(oauth2_scheme)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    mars_access: Annotated[str | None, Cookie(alias=ACCESS_COOKIE)] = None,
 ) -> User:
     credentials_error = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
+        detail="Not authenticated",
     )
+    if mars_access is None:
+        raise credentials_error
+
     try:
         user_id = decode_token(
-            token,
+            mars_access,
             expected_type="access",
             secret=settings.jwt_secret,
             algorithm=settings.jwt_algorithm,
