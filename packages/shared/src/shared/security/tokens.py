@@ -46,7 +46,7 @@ def hash_refresh_token(token: str) -> str:
     """Deterministic SHA-256 hash for storing refresh tokens in the DB.
 
     Refresh tokens are already 256-bit random values, so we don't need a
-    slow hash like Argon2 — we need a fast deterministic one so the DB can
+    slow hash like Argon2 - we need a fast deterministic one so the DB can
     look up tokens by their hash on each refresh request.
     """
     return hashlib.sha256(token.encode("utf-8")).hexdigest()

@@ -16,7 +16,7 @@ export function PatientListPage() {
           Could not load patients: {error.message}
         </p>
         <p style={{ color: '#666', fontSize: '0.9rem' }}>
-          (Expected for now — the backend API does not exist yet.)
+          (Expected for now - the backend API does not exist yet.)
         </p>
       </div>
     )
