@@ -7,10 +7,12 @@ from app.config import settings
 ACCESS_COOKIE = "mars_access"
 REFRESH_COOKIE = "mars_refresh"
 
-# Refresh cookie scoped to /auth so it's only sent to auth endpoints.
-# Reduces exposure — most API calls don't see the refresh token at all.
-_REFRESH_PATH = "/auth"
-_ACCESS_PATH = "/"
+# Both cookies use root path. Path-scoping the refresh cookie to /auth was
+# intended as defense-in-depth, but it breaks when a proxy (Vite in dev,
+# Nginx in prod) prefixes requests with /api — the browser then refuses
+# to send the cookie. Since the cookie is httpOnly + same-origin + SameSite,
+# the practical security difference is negligible.
+_COOKIE_PATH = "/"
 
 
 def _samesite() -> Literal["lax", "strict", "none"]:
@@ -28,7 +30,7 @@ def set_access_cookie(response: Response, token: str) -> None:
         httponly=True,
         secure=settings.cookie_secure,
         samesite=_samesite(),
-        path=_ACCESS_PATH,
+        path=_COOKIE_PATH,
     )
 
 
@@ -40,10 +42,10 @@ def set_refresh_cookie(response: Response, token: str) -> None:
         httponly=True,
         secure=settings.cookie_secure,
         samesite=_samesite(),
-        path=_REFRESH_PATH,
+        path=_COOKIE_PATH,
     )
 
 
 def clear_auth_cookies(response: Response) -> None:
-    response.delete_cookie(ACCESS_COOKIE, path=_ACCESS_PATH)
-    response.delete_cookie(REFRESH_COOKIE, path=_REFRESH_PATH)
+    response.delete_cookie(ACCESS_COOKIE, path=_COOKIE_PATH)
+    response.delete_cookie(REFRESH_COOKIE, path=_COOKIE_PATH)

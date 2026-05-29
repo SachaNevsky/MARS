@@ -14,20 +14,70 @@ interface RequestOptions {
   method?: string
   body?: unknown
   signal?: AbortSignal
+  form?: URLSearchParams
+}
+
+const NO_AUTO_REFRESH_PATHS = new Set([
+  '/auth/login',
+  '/auth/refresh',
+  '/auth/logout',
+])
+
+let refreshInFlight: Promise<boolean> | null = null
+
+async function attemptRefresh(): Promise<boolean> {
+  if (refreshInFlight) return refreshInFlight
+
+  refreshInFlight = (async () => {
+    const res = await fetch(`${BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+    })
+    return res.ok
+  })().finally(() => {
+    refreshInFlight = null
+  })
+
+  return refreshInFlight
+}
+
+async function doFetch(
+  path: string,
+  options: RequestOptions,
+): Promise<Response> {
+  const { method = 'GET', body, signal, form } = options
+
+  const headers: Record<string, string> = {}
+  let payload: BodyInit | undefined
+  if (form) {
+    headers['Content-Type'] = 'application/x-www-form-urlencoded'
+    payload = form
+  } else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
+    payload = JSON.stringify(body)
+  }
+
+  return fetch(`${BASE_URL}${path}`, {
+    method,
+    headers,
+    body: payload,
+    signal,
+    credentials: 'include',
+  })
 }
 
 export async function apiRequest<TResponse>(
   path: string,
   options: RequestOptions = {},
 ): Promise<TResponse> {
-  const { method = 'GET', body, signal } = options
+  let response = await doFetch(path, options)
 
-  const response = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-    signal,
-  })
+  if (response.status === 401 && !NO_AUTO_REFRESH_PATHS.has(path)) {
+    const refreshed = await attemptRefresh()
+    if (refreshed) {
+      response = await doFetch(path, options)
+    }
+  }
 
   if (!response.ok) {
     throw new ApiError(response.status, `Request failed: ${response.status}`)
