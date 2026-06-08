@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { SyntheticEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useLogin } from '@/features/auth/api'
 
@@ -18,7 +18,7 @@ export function LoginPage() {
   const intendedDestination =
     (location.state as LocationState | null)?.from ?? '/'
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: SyntheticEvent) => {
     e.preventDefault()
     login.mutate(
       { email, password },

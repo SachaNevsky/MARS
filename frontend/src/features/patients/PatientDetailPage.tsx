@@ -1,6 +1,93 @@
-import { useParams } from 'react-router-dom'
+import { useState } from 'react'
+import type { SyntheticEvent } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { usePatient } from '@/features/patients/api'
+import { useCreateVisit, useVisits } from '@/features/visits/api'
 
 export function PatientDetailPage() {
   const { patientId } = useParams()
-  return <h1>Patient {patientId}</h1>
+  if (!patientId) {
+    return <p>Missing patient id.</p>
+  }
+  return <PatientDetail patientId={patientId} />
+}
+
+function PatientDetail({ patientId }: { patientId: string }) {
+  const patientQuery = usePatient(patientId)
+  const visitsQuery = useVisits(patientId)
+  const createVisit = useCreateVisit(patientId)
+
+  const today = new Date().toISOString().slice(0, 10)
+  const [date, setDate] = useState(today)
+
+  const handleCreate = (e: SyntheticEvent) => {
+    e.preventDefault()
+    createVisit.mutate(
+      { date, notes: '' },
+      { onSuccess: () => setDate(today) },
+    )
+  }
+
+  if (patientQuery.isLoading) return <p>Loading patient…</p>
+  if (patientQuery.isError || !patientQuery.data) {
+    return <p style={{ color: 'crimson' }}>Could not load patient.</p>
+  }
+
+  const patient = patientQuery.data
+
+  return (
+    <div>
+      <p>
+        <Link to="/">← All patients</Link>
+      </p>
+      <h1>{patient.name}</h1>
+      <p style={{ color: '#666' }}>
+        {patient.participant_code} · DOB {patient.date_of_birth}
+      </p>
+
+      <h2>Visits</h2>
+
+      <form onSubmit={handleCreate} style={{ marginBottom: '1rem' }}>
+        <input
+          type="date"
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+          required
+        />
+        <button
+          type="submit"
+          disabled={createVisit.isPending}
+          style={{ marginLeft: '0.5rem' }}
+        >
+          {createVisit.isPending ? 'Adding…' : 'Add visit'}
+        </button>
+      </form>
+
+      {visitsQuery.isLoading && <p>Loading visits…</p>}
+      {visitsQuery.isError && (
+        <p style={{ color: 'crimson' }}>Could not load visits.</p>
+      )}
+      {visitsQuery.data && visitsQuery.data.length === 0 && (
+        <p>No visits yet.</p>
+      )}
+      {visitsQuery.data && visitsQuery.data.length > 0 && (
+        <ul>
+          {visitsQuery.data.map((visit) => (
+            <li key={visit.id}>
+              <Link to={`/patients/${patientId}/visits/${visit.id}`}>
+                {visit.date}
+              </Link>
+              {visit.notes && (
+                <span style={{ color: '#888' }}>
+                  {' '}
+                  — {visit.notes.slice(0, 60)}
+                  {visit.notes.length > 60 ? '…' : ''}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
 }

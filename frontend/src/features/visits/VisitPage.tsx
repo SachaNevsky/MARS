@@ -1,6 +1,75 @@
-import { useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { useUpdateVisit, useVisit } from '@/features/visits/api'
 
 export function VisitPage() {
-  const { visitId } = useParams()
-  return <h1>Visit {visitId}</h1>
+  const { patientId, visitId } = useParams()
+  if (!patientId || !visitId) {
+    return <p>Missing visit identifiers.</p>
+  }
+  return <VisitEditor patientId={patientId} visitId={visitId} />
+}
+
+function VisitEditor({
+  patientId,
+  visitId,
+}: {
+  patientId: string
+  visitId: string
+}) {
+  const visitQuery = useVisit(patientId, visitId)
+  const updateVisit = useUpdateVisit(patientId, visitId)
+
+  const [notes, setNotes] = useState('')
+  const [loaded, setLoaded] = useState(false)
+
+  // Seed the editor once when the visit first loads.
+  useEffect(() => {
+    if (visitQuery.data && !loaded) {
+      setNotes(visitQuery.data.notes)
+      setLoaded(true)
+    }
+  }, [visitQuery.data, loaded])
+
+  if (visitQuery.isLoading) return <p>Loading visit…</p>
+  if (visitQuery.isError || !visitQuery.data) {
+    return <p style={{ color: 'crimson' }}>Could not load visit.</p>
+  }
+
+  const visit = visitQuery.data
+
+  const handleSave = () => {
+    updateVisit.mutate({ notes })
+  }
+
+  return (
+    <div>
+      <p>
+        <Link to={`/patients/${patientId}`}>← Back to patient</Link>
+      </p>
+      <h1>Visit · {visit.date}</h1>
+
+      <h2>SOAP note</h2>
+      <textarea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        rows={16}
+        style={{ width: '100%', fontFamily: 'inherit', fontSize: '1rem' }}
+        placeholder="S: subjective&#10;O: objective&#10;A: assessment&#10;P: plan"
+      />
+      <div style={{ marginTop: '0.5rem' }}>
+        <button onClick={handleSave} disabled={updateVisit.isPending}>
+          {updateVisit.isPending ? 'Saving…' : 'Save note'}
+        </button>
+        {updateVisit.isSuccess && !updateVisit.isPending && (
+          <span style={{ marginLeft: '0.5rem', color: 'green' }}>Saved</span>
+        )}
+        {updateVisit.isError && (
+          <span style={{ marginLeft: '0.5rem', color: 'crimson' }}>
+            Save failed
+          </span>
+        )}
+      </div>
+    </div>
+  )
 }

@@ -4,7 +4,7 @@ import type { Patient } from '@/types/models'
 
 const patientKeys = {
   all: ['patients'] as const,
-  detail: (id: number) => ['patients', id] as const,
+  detail: (id: string) => ['patients', id] as const,
 }
 
 export function usePatients() {
@@ -14,7 +14,7 @@ export function usePatients() {
   })
 }
 
-export function usePatient(id: number) {
+export function usePatient(id: string) {
   return useQuery({
     queryKey: patientKeys.detail(id),
     queryFn: () => apiRequest<Patient>(`/patients/${id}`),

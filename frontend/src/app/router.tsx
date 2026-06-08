@@ -28,7 +28,7 @@ export const router = createBrowserRouter([
         ),
       },
       {
-        path: '/visits/:visitId',
+        path: '/patients/:patientId/visits/:visitId',
         element: (
           <RequireAuth>
             <VisitPage />
