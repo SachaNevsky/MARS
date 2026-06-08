@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   useDeleteVisit,
@@ -7,50 +7,52 @@ import {
 } from '@/features/visits/api'
 import { ConfirmButton } from '@/shared/components/ConfirmButton'
 import { formatDate } from '@/shared/format'
+import type { Visit } from '@/types/models'
 
 export function VisitPage() {
   const { patientId, visitId } = useParams()
   if (!patientId || !visitId) {
     return <p>Missing visit identifiers.</p>
   }
-  return <VisitEditor patientId={patientId} visitId={visitId} />
+  return <VisitLoader patientId={patientId} visitId={visitId} />
 }
 
-function VisitEditor({
+function VisitLoader({
   patientId,
   visitId,
 }: {
   patientId: string
   visitId: string
 }) {
-  const navigate = useNavigate()
   const visitQuery = useVisit(patientId, visitId)
-  const updateVisit = useUpdateVisit(patientId, visitId)
-  const deleteVisit = useDeleteVisit(patientId)
-
-  const [notes, setNotes] = useState('')
-  const [loaded, setLoaded] = useState(false)
-
-  useEffect(() => {
-    if (visitQuery.data && !loaded) {
-      setNotes(visitQuery.data.notes)
-      setLoaded(true)
-    }
-  }, [visitQuery.data, loaded])
 
   if (visitQuery.isLoading) return <p>Loading visit…</p>
   if (visitQuery.isError || !visitQuery.data) {
     return <p style={{ color: 'crimson' }}>Could not load visit.</p>
   }
 
-  const visit = visitQuery.data
+  return <VisitEditor patientId={patientId} visit={visitQuery.data} />
+}
+
+function VisitEditor({
+  patientId,
+  visit,
+}: {
+  patientId: string
+  visit: Visit
+}) {
+  const navigate = useNavigate()
+  const updateVisit = useUpdateVisit(patientId, visit.id)
+  const deleteVisit = useDeleteVisit(patientId)
+
+  const [notes, setNotes] = useState(visit.notes)
 
   const handleSave = () => {
     updateVisit.mutate({ notes })
   }
 
   const handleDelete = () => {
-    deleteVisit.mutate(visitId, {
+    deleteVisit.mutate(visit.id, {
       onSuccess: () => navigate(`/patients/${patientId}`),
     })
   }

@@ -1,5 +1,5 @@
 export interface User {
-  id: number
+  id: string
   role: string
   name: string
   email: string
@@ -7,7 +7,7 @@ export interface User {
 }
 
 export interface Patient {
-  id: number
+  id: string
   name: string
   date_of_birth: string
   participant_code: string
@@ -15,9 +15,9 @@ export interface Patient {
 }
 
 export interface Visit {
-  id: number
-  patient_id: number
-  clinician_id: number
+  id: string
+  patient_id: string
+  clinician_id: string
   date: string
   notes: string
   created_at: string
@@ -26,8 +26,8 @@ export interface Visit {
 export type AnalysisStatus = 'queued' | 'processing' | 'complete' | 'failed'
 
 export interface Analysis {
-  id: number
-  visit_id: number
+  id: string
+  visit_id: string
   status: AnalysisStatus
   error_message: string | null
   created_at: string
@@ -46,7 +46,7 @@ export interface Kinematics {
 }
 
 export interface Result {
-  id: number
-  analysis_id: number
+  id: string
+  analysis_id: string
   kinematics: Kinematics
 }

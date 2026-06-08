@@ -1,40 +1,40 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usePatient, useUpdatePatient } from '@/features/patients/api'
+import type { Patient } from '@/types/models'
 
 export function EditPatientPage() {
     const { patientId } = useParams()
     if (!patientId) {
         return <p>Missing patient id.</p>
     }
-    return <EditPatient patientId={patientId} />
+    return <EditPatientLoader patientId={patientId} />
 }
 
-function EditPatient({ patientId }: { patientId: string }) {
-    const navigate = useNavigate()
+function EditPatientLoader({ patientId }: { patientId: string }) {
     const patientQuery = usePatient(patientId)
-    const updatePatient = useUpdatePatient(patientId)
-
-    const [name, setName] = useState('')
-    const [dateOfBirth, setDateOfBirth] = useState('')
-    const [participantCode, setParticipantCode] = useState('')
-    const [loaded, setLoaded] = useState(false)
-
-    // Seed the form once when the patient loads.
-    useEffect(() => {
-        if (patientQuery.data && !loaded) {
-            setName(patientQuery.data.name)
-            setDateOfBirth(patientQuery.data.date_of_birth)
-            setParticipantCode(patientQuery.data.participant_code)
-            setLoaded(true)
-        }
-    }, [patientQuery.data, loaded])
 
     if (patientQuery.isLoading) return <p>Loading patient…</p>
     if (patientQuery.isError || !patientQuery.data) {
         return <p style={{ color: 'crimson' }}>Could not load patient.</p>
     }
+
+    // The inner form initialises its state from this patient. Because the
+    // form only mounts once the data exists, useState can seed directly —
+    // no effect needed.
+    return <EditPatientForm patient={patientQuery.data} />
+}
+
+function EditPatientForm({ patient }: { patient: Patient }) {
+    const navigate = useNavigate()
+    const updatePatient = useUpdatePatient(patient.id)
+
+    const [name, setName] = useState(patient.name)
+    const [dateOfBirth, setDateOfBirth] = useState(patient.date_of_birth)
+    const [participantCode, setParticipantCode] = useState(
+        patient.participant_code,
+    )
 
     const handleSubmit = (e: SyntheticEvent) => {
         e.preventDefault()
@@ -45,7 +45,7 @@ function EditPatient({ patientId }: { patientId: string }) {
                 participant_code: participantCode,
             },
             {
-                onSuccess: () => navigate(`/patients/${patientId}`),
+                onSuccess: () => navigate(`/patients/${patient.id}`),
             },
         )
     }
@@ -53,7 +53,7 @@ function EditPatient({ patientId }: { patientId: string }) {
     return (
         <div style={{ maxWidth: 420 }}>
             <p>
-                <Link to={`/patients/${patientId}`}>← Back to patient</Link>
+                <Link to={`/patients/${patient.id}`}>← Back to patient</Link>
             </p>
             <h1>Edit patient</h1>
             <form onSubmit={handleSubmit}>
