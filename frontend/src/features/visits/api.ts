@@ -66,3 +66,18 @@ export function useUpdateVisit(patientId: string, visitId: string) {
     },
   })
 }
+
+export function useDeleteVisit(patientId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (visitId: string) =>
+      apiRequest<void>(`/patients/${patientId}/visits/${visitId}`, {
+        method: 'DELETE',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({
+        queryKey: visitKeys.forPatient(patientId),
+      })
+    },
+  })
+}

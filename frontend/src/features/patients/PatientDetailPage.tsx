@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { usePatient } from '@/features/patients/api'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { usePatient, useDeletePatient } from '@/features/patients/api'
 import { useCreateVisit, useVisits } from '@/features/visits/api'
+import { ConfirmButton } from '@/shared/components/ConfirmButton'
 import { formatDate } from '@/shared/format'
 
 export function PatientDetailPage() {
@@ -14,9 +15,11 @@ export function PatientDetailPage() {
 }
 
 function PatientDetail({ patientId }: { patientId: string }) {
+  const navigate = useNavigate()
   const patientQuery = usePatient(patientId)
   const visitsQuery = useVisits(patientId)
   const createVisit = useCreateVisit(patientId)
+  const deletePatient = useDeletePatient()
 
   const today = new Date().toISOString().slice(0, 10)
   const [date, setDate] = useState(today)
@@ -27,6 +30,12 @@ function PatientDetail({ patientId }: { patientId: string }) {
       { date, notes: '' },
       { onSuccess: () => setDate(today) },
     )
+  }
+
+  const handleDelete = () => {
+    deletePatient.mutate(patientId, {
+      onSuccess: () => navigate('/'),
+    })
   }
 
   if (patientQuery.isLoading) return <p>Loading patient…</p>
@@ -41,9 +50,29 @@ function PatientDetail({ patientId }: { patientId: string }) {
       <p>
         <Link to="/">← All patients</Link>
       </p>
-      <h1>{patient.name}</h1>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <h1>{patient.name}</h1>
+        <span style={{ display: 'inline-flex', gap: '0.5rem' }}>
+          <Link to={`/patients/${patientId}/edit`}>
+            <button>Edit</button>
+          </Link>
+          <ConfirmButton
+            label="Delete"
+            confirmLabel="Delete patient"
+            onConfirm={handleDelete}
+            pending={deletePatient.isPending}
+            pendingLabel="Deleting…"
+          />
+        </span>
+      </div>
       <p style={{ color: '#666' }}>
-        {patient.participant_code} - DOB {formatDate(patient.date_of_birth)}
+        {patient.participant_code} · DOB {formatDate(patient.date_of_birth)}
       </p>
 
       <h2>Visits</h2>

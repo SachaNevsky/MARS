@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { useUpdateVisit, useVisit } from '@/features/visits/api'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import {
+  useDeleteVisit,
+  useUpdateVisit,
+  useVisit,
+} from '@/features/visits/api'
+import { ConfirmButton } from '@/shared/components/ConfirmButton'
 import { formatDate } from '@/shared/format'
 
 export function VisitPage() {
@@ -18,13 +23,14 @@ function VisitEditor({
   patientId: string
   visitId: string
 }) {
+  const navigate = useNavigate()
   const visitQuery = useVisit(patientId, visitId)
   const updateVisit = useUpdateVisit(patientId, visitId)
+  const deleteVisit = useDeleteVisit(patientId)
 
   const [notes, setNotes] = useState('')
   const [loaded, setLoaded] = useState(false)
 
-  // Seed the editor once when the visit first loads.
   useEffect(() => {
     if (visitQuery.data && !loaded) {
       setNotes(visitQuery.data.notes)
@@ -43,12 +49,33 @@ function VisitEditor({
     updateVisit.mutate({ notes })
   }
 
+  const handleDelete = () => {
+    deleteVisit.mutate(visitId, {
+      onSuccess: () => navigate(`/patients/${patientId}`),
+    })
+  }
+
   return (
     <div>
       <p>
         <Link to={`/patients/${patientId}`}>← Back to patient</Link>
       </p>
-      <h1>Visit - {formatDate(visit.date)}</h1>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+        }}
+      >
+        <h1>Visit · {formatDate(visit.date)}</h1>
+        <ConfirmButton
+          label="Delete visit"
+          confirmLabel="Delete visit"
+          onConfirm={handleDelete}
+          pending={deleteVisit.isPending}
+          pendingLabel="Deleting…"
+        />
+      </div>
 
       <h2>SOAP note</h2>
       <textarea
