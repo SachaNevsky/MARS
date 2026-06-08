@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useUpdateVisit, useVisit } from '@/features/visits/api'
+import { formatDate } from '@/shared/format'
 
 export function VisitPage() {
   const { patientId, visitId } = useParams()
@@ -47,7 +48,7 @@ function VisitEditor({
       <p>
         <Link to={`/patients/${patientId}`}>← Back to patient</Link>
       </p>
-      <h1>Visit · {visit.date}</h1>
+      <h1>Visit - {formatDate(visit.date)}</h1>
 
       <h2>SOAP note</h2>
       <textarea

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '@/shared/api/client'
 import type { Patient } from '@/types/models'
 
@@ -18,5 +18,51 @@ export function usePatient(id: string) {
   return useQuery({
     queryKey: patientKeys.detail(id),
     queryFn: () => apiRequest<Patient>(`/patients/${id}`),
+  })
+}
+
+export interface PatientCreateInput {
+  name: string
+  date_of_birth: string
+  participant_code: string
+}
+
+export function useCreatePatient() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: PatientCreateInput) =>
+      apiRequest<Patient>('/patients', { method: 'POST', body: data }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: patientKeys.all })
+    },
+  })
+}
+
+export interface PatientUpdateInput {
+  name?: string
+  date_of_birth?: string
+  participant_code?: string
+}
+
+export function useUpdatePatient(id: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (data: PatientUpdateInput) =>
+      apiRequest<Patient>(`/patients/${id}`, { method: 'PATCH', body: data }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(patientKeys.detail(id), updated)
+      queryClient.invalidateQueries({ queryKey: patientKeys.all })
+    },
+  })
+}
+
+export function useDeletePatient() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      apiRequest<void>(`/patients/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: patientKeys.all })
+    },
   })
 }

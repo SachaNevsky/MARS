@@ -3,6 +3,7 @@ import type { SyntheticEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { usePatient } from '@/features/patients/api'
 import { useCreateVisit, useVisits } from '@/features/visits/api'
+import { formatDate } from '@/shared/format'
 
 export function PatientDetailPage() {
   const { patientId } = useParams()
@@ -42,7 +43,7 @@ function PatientDetail({ patientId }: { patientId: string }) {
       </p>
       <h1>{patient.name}</h1>
       <p style={{ color: '#666' }}>
-        {patient.participant_code} · DOB {patient.date_of_birth}
+        {patient.participant_code} - DOB {formatDate(patient.date_of_birth)}
       </p>
 
       <h2>Visits</h2>
@@ -75,7 +76,7 @@ function PatientDetail({ patientId }: { patientId: string }) {
           {visitsQuery.data.map((visit) => (
             <li key={visit.id}>
               <Link to={`/patients/${patientId}/visits/${visit.id}`}>
-                {visit.date}
+                {formatDate(visit.date)}
               </Link>
               {visit.notes && (
                 <span style={{ color: '#888' }}>

@@ -3,6 +3,7 @@ import { RootLayout } from '@/app/RootLayout'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { PatientListPage } from '@/features/patients/PatientListPage'
+import { NewPatientPage } from '@/features/patients/NewPatientPage'
 import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
 import { VisitPage } from '@/features/visits/VisitPage'
 
@@ -16,6 +17,14 @@ export const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <PatientListPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: '/patients/new',
+        element: (
+          <RequireAuth>
+            <NewPatientPage />
           </RequireAuth>
         ),
       },
