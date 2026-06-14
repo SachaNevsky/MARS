@@ -1,4 +1,5 @@
 from httpx import AsyncClient
+import pytest
 
 PATIENT_PAYLOAD = {
     "name": "Jane Doe",
@@ -72,6 +73,9 @@ async def test_delete_patient(auth_client: AsyncClient) -> None:
     assert get.status_code == 404
 
 
+@pytest.mark.filterwarnings(
+    "ignore:transaction already deassociated:sqlalchemy.exc.SAWarning"
+)
 async def test_duplicate_participant_code_rejected(
     auth_client: AsyncClient,
 ) -> None:
