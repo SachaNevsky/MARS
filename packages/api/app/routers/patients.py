@@ -2,6 +2,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import log_action
@@ -11,6 +12,11 @@ from shared.models import Patient
 from shared.schemas import PatientCreate, PatientRead, PatientUpdate
 
 router = APIRouter(prefix="/patients", tags=["patients"])
+
+_DUPLICATE_CODE = HTTPException(
+    status_code=status.HTTP_409_CONFLICT,
+    detail="A patient with that participant code already exists.",
+)
 
 
 @router.get("", response_model=list[PatientRead])
@@ -44,7 +50,11 @@ async def create_patient(
 ) -> Patient:
     patient = Patient(**data.model_dump())
     db.add(patient)
-    await db.flush()  # populate patient.id before logging
+    try:
+        await db.flush()  # populate patient.id; raises on duplicate code
+    except IntegrityError:
+        await db.rollback()
+        raise _DUPLICATE_CODE
     await log_action(
         db,
         user_id=current_user.id,
@@ -78,7 +88,11 @@ async def update_patient(
         entity_type="patient",
         entity_id=str(patient.id),
     )
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise _DUPLICATE_CODE
     await db.refresh(patient)
     return patient
 

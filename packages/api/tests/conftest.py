@@ -63,3 +63,42 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient]:
     ) as ac:
         yield ac
     app.dependency_overrides.clear()
+
+
+# --- Convenience fixtures for authenticated tests ---
+
+from shared.models import User  # noqa: E402
+from shared.security import hash_password  # noqa: E402
+
+TEST_USER_EMAIL = "clinician@test.com"
+TEST_USER_PASSWORD = "test-password-1234"
+
+
+@pytest_asyncio.fixture
+async def test_user(db_session: AsyncSession) -> User:
+    """A clinician persisted in the test transaction."""
+    user = User(
+        name="Test Clinician",
+        email=TEST_USER_EMAIL,
+        hashed_password=hash_password(TEST_USER_PASSWORD),
+        role="clinician",
+    )
+    db_session.add(user)
+    await db_session.flush()  # assigns id, stays within the rolled-back tx
+    return user
+
+
+@pytest_asyncio.fixture
+async def auth_client(
+    client: AsyncClient, test_user: User
+) -> AsyncClient:
+    """A client already logged in as test_user (cookies set)."""
+    response = await client.post(
+        "/auth/login",
+        data={
+            "username": TEST_USER_EMAIL,
+            "password": TEST_USER_PASSWORD,
+        },
+    )
+    assert response.status_code == 200, "auth_client login failed"
+    return client
