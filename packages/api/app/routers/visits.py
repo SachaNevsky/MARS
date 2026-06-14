@@ -46,7 +46,7 @@ async def list_visits(
     result = await db.execute(
         select(Visit)
         .where(Visit.patient_id == patient_id)
-        .order_by(Visit.date.desc())
+        .order_by(Visit.created_at.desc())
     )
     return list(result.scalars().all())
 

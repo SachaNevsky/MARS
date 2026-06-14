@@ -1,123 +1,144 @@
-import { useState } from 'react'
-import type { SyntheticEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { usePatient, useDeletePatient } from '@/features/patients/api'
-import { useCreateVisit, useVisits } from '@/features/visits/api'
-import { ConfirmButton } from '@/shared/components/ConfirmButton'
-import { formatDate } from '@/shared/format'
+import { usePatient } from '@/features/patients/api'
+import { useVisits } from '@/features/visits/api'
+import { StatusBadge } from '@/shared/components/StatusBadge'
+import { Button } from '@/shared/components/ui/Button'
+import { calculateAge, formatDate, formatDateTime } from '@/shared/format'
+import type { Patient } from '@/types/models'
+
+function patientWard(): string {
+  return 'TEMP'
+}
 
 export function PatientDetailPage() {
   const { patientId } = useParams()
-  if (!patientId) {
-    return <p>Missing patient id.</p>
-  }
+  if (!patientId) return <p>Missing patient id.</p>
   return <PatientDetail patientId={patientId} />
 }
 
 function PatientDetail({ patientId }: { patientId: string }) {
-  const navigate = useNavigate()
   const patientQuery = usePatient(patientId)
-  const visitsQuery = useVisits(patientId)
-  const createVisit = useCreateVisit(patientId)
-  const deletePatient = useDeletePatient()
 
-  const today = new Date().toISOString().slice(0, 10)
-  const [date, setDate] = useState(today)
-
-  const handleCreate = (e: SyntheticEvent) => {
-    e.preventDefault()
-    createVisit.mutate(
-      { date, notes: '' },
-      { onSuccess: () => setDate(today) },
-    )
-  }
-
-  const handleDelete = () => {
-    deletePatient.mutate(patientId, {
-      onSuccess: () => navigate('/'),
-    })
-  }
-
-  if (patientQuery.isLoading) return <p>Loading patient…</p>
+  if (patientQuery.isLoading) return <p className="text-gray-500">Loading…</p>
   if (patientQuery.isError || !patientQuery.data) {
-    return <p style={{ color: 'crimson' }}>Could not load patient.</p>
+    return <p className="text-red-600">Could not load patient.</p>
+  }
+  return <PatientDetailView patient={patientQuery.data} />
+}
+
+function PatientDetailView({ patient }: { patient: Patient }) {
+  const navigate = useNavigate()
+  const visitsQuery = useVisits(patient.id)
+
+  const handleStartAssessment = () => {
+    // Navigate to a blank assessment page. Nothing is saved until the
+    // clinician actually enters something — so backing out leaves no record.
+    navigate(`/patients/${patient.id}/assessment/new`)
   }
 
-  const patient = patientQuery.data
+  const age = calculateAge(patient.date_of_birth)
+  const visits = visitsQuery.data ?? []
+  const latestVisit = visits[0]
 
   return (
-    <div>
+    <div className="space-y-6">
       <p>
-        <Link to="/">← All patients</Link>
+        <Link to="/" className="text-sm text-blue-700 hover:underline">
+          ← All patients
+        </Link>
       </p>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <h1>{patient.name}</h1>
-        <span style={{ display: 'inline-flex', gap: '0.5rem' }}>
-          <Link to={`/patients/${patientId}/edit`}>
-            <button>Edit</button>
-          </Link>
-          <ConfirmButton
-            label="Delete"
-            confirmLabel="Delete patient"
-            onConfirm={handleDelete}
-            pending={deletePatient.isPending}
-            pendingLabel="Deleting…"
-          />
-        </span>
+
+      {/* Header row: identity on the left, overview cards on the right */}
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
+        {/* Identity */}
+        <div className="flex items-center gap-4 lg:w-1/3">
+          <div className="h-14 w-14 shrink-0 rounded-full bg-gray-300" aria-hidden />
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">{patient.name}</h1>
+            <p className="text-sm text-gray-500">
+              {age !== null ? `${age} years` : '—'}
+            </p>
+            <p className="text-sm text-gray-500">
+              DOB {formatDate(patient.date_of_birth)}
+            </p>
+            <p className="text-sm text-gray-500">Ward {patientWard()}</p>
+          </div>
+        </div>
+
+        {/* Overview cards, beside the identity */}
+        <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-2">
+          <section className="rounded-lg border border-gray-200 bg-white p-4">
+            <h2 className="mb-2 text-sm font-semibold text-gray-700">
+              Latest progress
+            </h2>
+            {latestVisit ? (
+              <p className="text-sm text-gray-600">
+                Last assessment {formatDate(latestVisit.date)}
+              </p>
+            ) : (
+              <p className="text-sm text-gray-500">No assessments yet.</p>
+            )}
+            <div className="mt-2">
+              <span className="mr-2 text-sm text-gray-500">
+                Current status:
+              </span>
+              <StatusBadge status="TEMP" />
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-gray-200 bg-white p-4">
+            <h2 className="mb-2 text-sm font-semibold text-gray-700">
+              Upcoming sessions
+            </h2>
+            <p className="text-sm text-gray-500">TEMP</p>
+          </section>
+        </div>
       </div>
-      <p style={{ color: '#666' }}>
-        {patient.participant_code} · DOB {formatDate(patient.date_of_birth)}
-      </p>
 
-      <h2>Visits</h2>
+      {/* Assessment history */}
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-gray-900">
+            Assessment History
+          </h2>
+          <Button onClick={handleStartAssessment}>
+            Start New Arm Movement Assessment
+          </Button>
+        </div>
 
-      <form onSubmit={handleCreate} style={{ marginBottom: '1rem' }}>
-        <input
-          type="date"
-          value={date}
-          onChange={(e) => setDate(e.target.value)}
-          required
-        />
-        <button
-          type="submit"
-          disabled={createVisit.isPending}
-          style={{ marginLeft: '0.5rem' }}
-        >
-          {createVisit.isPending ? 'Adding…' : 'Add visit'}
-        </button>
-      </form>
-
-      {visitsQuery.isLoading && <p>Loading visits…</p>}
-      {visitsQuery.isError && (
-        <p style={{ color: 'crimson' }}>Could not load visits.</p>
-      )}
-      {visitsQuery.data && visitsQuery.data.length === 0 && (
-        <p>No visits yet.</p>
-      )}
-      {visitsQuery.data && visitsQuery.data.length > 0 && (
-        <ul>
-          {visitsQuery.data.map((visit) => (
-            <li key={visit.id}>
-              <Link to={`/patients/${patientId}/visits/${visit.id}`}>
-                {formatDate(visit.date)}
-              </Link>
-              {visit.notes && (
-                <span style={{ color: '#888' }}>
-                  {' '}
-                  — {visit.notes.slice(0, 60)}
-                  {visit.notes.length > 60 ? '…' : ''}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+        {visitsQuery.isLoading && (
+          <p className="text-sm text-gray-500">Loading…</p>
+        )}
+        {visits.length === 0 && !visitsQuery.isLoading && (
+          <p className="rounded-lg border border-dashed border-gray-300 p-4 text-sm text-gray-500">
+            No assessments yet.
+          </p>
+        )}
+        {visits.length > 0 && (
+          <ul className="space-y-3">
+            {visits.map((visit) => (
+              <li key={visit.id}>
+                <Link
+                  to={`/patients/${patient.id}/visits/${visit.id}`}
+                  className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3 hover:border-blue-400 hover:bg-blue-50"
+                >
+                  <span>
+                    <span className="block text-sm font-medium text-gray-900">
+                      {formatDate(visit.date)}
+                    </span>
+                    <span className="block text-xs text-gray-500">
+                      Last updated {formatDateTime(visit.updated_at)}
+                    </span>
+                  </span>
+                  <span className="text-xs text-gray-500">
+                    {visit.notes ? 'Note recorded' : 'No note'}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }

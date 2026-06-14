@@ -31,6 +31,7 @@ async def engine() -> AsyncGenerator[Any]:
     # so this is cheap after the first run. Data isolation comes from the
     # per-test transaction rollback below, not from dropping tables.
     async with eng.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield eng
     await eng.dispose()

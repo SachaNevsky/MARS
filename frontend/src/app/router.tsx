@@ -1,58 +1,39 @@
 import { createBrowserRouter } from 'react-router-dom'
-import { RootLayout } from '@/app/RootLayout'
+import { AppLayout } from '@/app/AppLayout'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RequireAuth } from '@/features/auth/RequireAuth'
 import { PatientListPage } from '@/features/patients/PatientListPage'
 import { NewPatientPage } from '@/features/patients/NewPatientPage'
 import { EditPatientPage } from '@/features/patients/EditPatientPage'
 import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { VisitPage } from '@/features/visits/VisitPage'
 
 export const router = createBrowserRouter([
+  // Login renders without the app shell.
+  { path: '/login', element: <LoginPage /> },
+
+  // Everything else renders inside the sidebar layout, behind auth.
   {
-    element: <RootLayout />,
+    element: (
+      <RequireAuth>
+        <AppLayout />
+      </RequireAuth>
+    ),
     children: [
-      { path: '/login', element: <LoginPage /> },
+      { path: '/', element: <PatientListPage /> },
+      { path: '/patients/new', element: <NewPatientPage /> },
+      { path: '/patients/:patientId', element: <PatientDetailPage /> },
+      { path: '/patients/:patientId/edit', element: <EditPatientPage /> },
       {
-        path: '/',
-        element: (
-          <RequireAuth>
-            <PatientListPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: '/patients/new',
-        element: (
-          <RequireAuth>
-            <NewPatientPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: '/patients/:patientId',
-        element: (
-          <RequireAuth>
-            <PatientDetailPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: '/patients/:patientId/edit',
-        element: (
-          <RequireAuth>
-            <EditPatientPage />
-          </RequireAuth>
-        ),
+        path: '/patients/:patientId/assessment/new',
+        element: <VisitPage />,
       },
       {
         path: '/patients/:patientId/visits/:visitId',
-        element: (
-          <RequireAuth>
-            <VisitPage />
-          </RequireAuth>
-        ),
+        element: <VisitPage />,
       },
+      { path: '/settings', element: <SettingsPage /> },
     ],
   },
 ])

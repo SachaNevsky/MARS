@@ -21,6 +21,7 @@ export interface Visit {
   date: string
   notes: string
   created_at: string
+  updated_at: string
 }
 
 export type AnalysisStatus = 'queued' | 'processing' | 'complete' | 'failed'

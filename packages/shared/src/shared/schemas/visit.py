@@ -28,3 +28,4 @@ class VisitRead(VisitBase):
     patient_id: uuid.UUID
     clinician_id: uuid.UUID
     created_at: datetime
+    updated_at: datetime

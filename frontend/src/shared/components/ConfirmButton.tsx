@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button } from '@/shared/components/ui/Button'
 
 interface ConfirmButtonProps {
   onConfirm: () => void
@@ -19,33 +20,35 @@ export function ConfirmButton({
 
   if (pending) {
     return (
-      <button disabled style={{ color: 'crimson' }}>
+      <Button variant="danger" disabled>
         {pendingLabel}
-      </button>
+      </Button>
     )
   }
 
   if (!confirming) {
     return (
-      <button onClick={() => setConfirming(true)} style={{ color: 'crimson' }}>
+      <Button variant="danger" onClick={() => setConfirming(true)}>
         {label}
-      </button>
+      </Button>
     )
   }
 
   return (
-    <span style={{ display: 'inline-flex', gap: '0.5rem', alignItems: 'center' }}>
-      <span>Are you sure?</span>
-      <button
+    <span className="inline-flex items-center gap-2">
+      <span className="text-sm text-gray-600">Are you sure?</span>
+      <Button
+        variant="danger"
         onClick={() => {
           setConfirming(false)
           onConfirm()
         }}
-        style={{ color: 'crimson' }}
       >
         {confirmLabel}
-      </button>
-      <button onClick={() => setConfirming(false)}>Cancel</button>
+      </Button>
+      <Button variant="secondary" onClick={() => setConfirming(false)}>
+        Cancel
+      </Button>
     </span>
   )
 }

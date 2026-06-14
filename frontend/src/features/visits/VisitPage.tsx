@@ -1,22 +1,95 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
+  useCreateVisit,
   useDeleteVisit,
   useUpdateVisit,
   useVisit,
 } from '@/features/visits/api'
 import { ConfirmButton } from '@/shared/components/ConfirmButton'
-import { formatDate } from '@/shared/format'
+import { Button } from '@/shared/components/ui/Button'
+import { TextArea } from '@/shared/components/ui/TextArea'
+import { formatDate, formatDateTime } from '@/shared/format'
 import type { Visit } from '@/types/models'
 
 export function VisitPage() {
   const { patientId, visitId } = useParams()
-  if (!patientId || !visitId) {
-    return <p>Missing visit identifiers.</p>
+  if (!patientId) return <p>Missing patient id.</p>
+
+  // "new" mode: no visit exists yet. Created on first save.
+  if (!visitId) {
+    return <NewAssessment patientId={patientId} />
   }
   return <VisitLoader patientId={patientId} visitId={visitId} />
 }
 
+// --- New (unsaved) assessment ---
+function NewAssessment({ patientId }: { patientId: string }) {
+  const navigate = useNavigate()
+  const createVisit = useCreateVisit(patientId)
+  const [notes, setNotes] = useState('')
+
+  const today = new Date().toISOString().slice(0, 10)
+
+  const handleSave = () => {
+    const trimmed = notes.trim()
+    if (trimmed.length === 0) return // don't create a blank assessment
+    createVisit.mutate(
+      { date: today, notes: trimmed },
+      {
+        onSuccess: (visit) =>
+          // Replace the URL with the real visit so refreshes work and
+          // there's no duplicate "new" page in history.
+          navigate(`/patients/${patientId}/visits/${visit.id}`, {
+            replace: true,
+          }),
+      },
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <p>
+        <Link
+          to={`/patients/${patientId}`}
+          className="text-sm text-blue-700 hover:underline"
+        >
+          ← Back to patient
+        </Link>
+      </p>
+
+      <h1 className="text-2xl font-bold text-gray-900">
+        New Arm Movement Assessment
+      </h1>
+      <p className="text-sm text-gray-500">{formatDate(today)}</p>
+
+      <h2 className="text-sm font-semibold text-gray-700">SOAP note</h2>
+      <TextArea
+        value={notes}
+        onChange={(e) => setNotes(e.target.value)}
+        rows={16}
+        className="w-full"
+        placeholder="S: subjective&#10;O: objective&#10;A: assessment&#10;P: plan"
+      />
+      <div className="flex items-center gap-2">
+        <Button
+          onClick={handleSave}
+          disabled={createVisit.isPending || notes.trim().length === 0}
+        >
+          {createVisit.isPending ? 'Saving…' : 'Save assessment'}
+        </Button>
+        <span className="text-sm text-gray-500">
+          Nothing is saved until you save.
+        </span>
+        {createVisit.isError && (
+          <span className="text-sm text-red-600">Save failed</span>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// --- Existing visit ---
 function VisitLoader({
   patientId,
   visitId,
@@ -26,11 +99,10 @@ function VisitLoader({
 }) {
   const visitQuery = useVisit(patientId, visitId)
 
-  if (visitQuery.isLoading) return <p>Loading visit…</p>
+  if (visitQuery.isLoading) return <p className="text-gray-500">Loading…</p>
   if (visitQuery.isError || !visitQuery.data) {
-    return <p style={{ color: 'crimson' }}>Could not load visit.</p>
+    return <p className="text-red-600">Could not load visit.</p>
   }
-
   return <VisitEditor patientId={patientId} visit={visitQuery.data} />
 }
 
@@ -58,18 +130,20 @@ function VisitEditor({
   }
 
   return (
-    <div>
+    <div className="space-y-4">
       <p>
-        <Link to={`/patients/${patientId}`}>← Back to patient</Link>
+        <Link
+          to={`/patients/${patientId}`}
+          className="text-sm text-blue-700 hover:underline"
+        >
+          ← Back to patient
+        </Link>
       </p>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <h1>Visit · {formatDate(visit.date)}</h1>
+
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-gray-900">
+          Visit · {formatDate(visit.date)}
+        </h1>
         <ConfirmButton
           label="Delete visit"
           confirmLabel="Delete visit"
@@ -79,25 +153,28 @@ function VisitEditor({
         />
       </div>
 
-      <h2>SOAP note</h2>
-      <textarea
+      <p className="text-xs text-gray-500">
+        Created {formatDateTime(visit.created_at)} · Last updated{' '}
+        {formatDateTime(visit.updated_at)}
+      </p>
+
+      <h2 className="text-sm font-semibold text-gray-700">SOAP note</h2>
+      <TextArea
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         rows={16}
-        style={{ width: '100%', fontFamily: 'inherit', fontSize: '1rem' }}
+        className="w-full"
         placeholder="S: subjective&#10;O: objective&#10;A: assessment&#10;P: plan"
       />
-      <div style={{ marginTop: '0.5rem' }}>
-        <button onClick={handleSave} disabled={updateVisit.isPending}>
+      <div className="flex items-center gap-2">
+        <Button onClick={handleSave} disabled={updateVisit.isPending}>
           {updateVisit.isPending ? 'Saving…' : 'Save note'}
-        </button>
+        </Button>
         {updateVisit.isSuccess && !updateVisit.isPending && (
-          <span style={{ marginLeft: '0.5rem', color: 'green' }}>Saved</span>
+          <span className="text-sm text-green-600">Saved</span>
         )}
         {updateVisit.isError && (
-          <span style={{ marginLeft: '0.5rem', color: 'crimson' }}>
-            Save failed
-          </span>
+          <span className="text-sm text-red-600">Save failed</span>
         )}
       </div>
     </div>
