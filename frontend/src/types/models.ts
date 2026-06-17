@@ -8,10 +8,13 @@ export interface User {
 
 export interface Patient {
   id: string
-  name: string
+  first_name: string
+  last_name: string
   date_of_birth: string
+  ward: string
   participant_code: string
   created_at: string
+  updated_at: string
 }
 
 export interface Visit {

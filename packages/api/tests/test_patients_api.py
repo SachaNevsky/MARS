@@ -2,8 +2,10 @@ from httpx import AsyncClient
 import pytest
 
 PATIENT_PAYLOAD = {
-    "name": "Jane Doe",
+    "first_name": "Jane",
+    "last_name": "Doe",
     "date_of_birth": "1990-05-15",
+    "ward": "Ward A",
     "participant_code": "P001",
 }
 
@@ -17,7 +19,7 @@ async def test_create_and_list_patient(auth_client: AsyncClient) -> None:
     create = await auth_client.post("/patients", json=PATIENT_PAYLOAD)
     assert create.status_code == 201
     created = create.json()
-    assert created["name"] == "Jane Doe"
+    assert created["first_name"] == "Jane"
     assert created["participant_code"] == "P001"
     assert "id" in created
 
@@ -52,10 +54,10 @@ async def test_update_patient(auth_client: AsyncClient) -> None:
 
     response = await auth_client.patch(
         f"/patients/{created['id']}",
-        json={"name": "Jane Smith"},
+        json={"last_name": "Smith"},
     )
     assert response.status_code == 200
-    assert response.json()["name"] == "Jane Smith"
+    assert response.json()["last_name"] == "Smith"
     # Unchanged fields stay the same
     assert response.json()["participant_code"] == "P001"
 

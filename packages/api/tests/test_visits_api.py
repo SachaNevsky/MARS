@@ -3,13 +3,17 @@ import uuid
 from httpx import AsyncClient
 
 PATIENT_A = {
-    "name": "Patient A",
+    "first_name": "Patient",
+    "last_name": "A",
     "date_of_birth": "1990-01-01",
+    "ward": "Ward A",
     "participant_code": "PA",
 }
 PATIENT_B = {
-    "name": "Patient B",
+    "first_name": "Patient",
+    "last_name": "B",
     "date_of_birth": "1985-02-02",
+    "ward": "Ward B",
     "participant_code": "PB",
 }
 VISIT_PAYLOAD = {"date": "2026-06-08", "notes": "Initial assessment."}

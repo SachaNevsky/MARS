@@ -16,8 +16,10 @@ class Patient(Base, TimestampMixin):
     __tablename__ = "patients"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    first_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    last_name: Mapped[str] = mapped_column(String(255), nullable=False)
     date_of_birth: Mapped[date] = mapped_column(Date, nullable=False)
+    ward: Mapped[str] = mapped_column(String(100), nullable=False)
     participant_code: Mapped[str] = mapped_column(
         String(100), unique=True, nullable=False
     )

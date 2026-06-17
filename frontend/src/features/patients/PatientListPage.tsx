@@ -3,12 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { usePatients } from '@/features/patients/api'
 import { StatusBadge } from '@/shared/components/StatusBadge'
 import { Input } from '@/shared/components/ui/Input'
-import { calculateAge } from '@/shared/format'
+import { calculateAge, fullName } from '@/shared/format'
 
-// TEMP fields not yet in the schema.
-function patientWard(): string {
-  return 'TEMP'
-}
+// TEMP — status not in schema yet.
 function patientStatus(): 'TEMP' {
   return 'TEMP'
 }
@@ -23,7 +20,7 @@ export function PatientListPage() {
 
   const wardOptions = useMemo(() => {
     if (!patients) return []
-    return Array.from(new Set(patients.map(() => patientWard()))).sort()
+    return Array.from(new Set(patients.map((p) => p.ward))).sort()
   }, [patients])
 
   const statusOptions = useMemo(() => {
@@ -34,10 +31,10 @@ export function PatientListPage() {
   const filtered = useMemo(() => {
     if (!patients) return []
     return patients.filter((p) => {
-      const matchesSearch = p.name
+      const matchesSearch = fullName(p)
         .toLowerCase()
         .includes(search.trim().toLowerCase())
-      const matchesWard = wardFilter === 'all' || patientWard() === wardFilter
+      const matchesWard = wardFilter === 'all' || p.ward === wardFilter
       const matchesStatus =
         statusFilter === 'all' || patientStatus() === statusFilter
       return matchesSearch && matchesWard && matchesStatus
@@ -131,13 +128,13 @@ export function PatientListPage() {
                 >
                   <td className="px-4 py-3">
                     <span className="font-medium text-gray-900">
-                      {patient.name}
+                      {fullName(patient)}
                     </span>
                     <div className="text-xs text-gray-500">
                       {age !== null ? `${age} years` : '—'}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-gray-700">{patientWard()}</td>
+                  <td className="px-4 py-3 text-gray-700">{patient.ward}</td>
                   <td className="px-4 py-3">
                     <StatusBadge status={patientStatus()} />
                   </td>

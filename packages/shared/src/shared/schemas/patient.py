@@ -5,8 +5,10 @@ from pydantic import BaseModel, ConfigDict
 
 
 class PatientBase(BaseModel):
-    name: str
+    first_name: str
+    last_name: str
     date_of_birth: date
+    ward: str
     participant_code: str
 
 
@@ -15,8 +17,10 @@ class PatientCreate(PatientBase):
 
 
 class PatientUpdate(BaseModel):
-    name: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
     date_of_birth: date | None = None
+    ward: str | None = None
     participant_code: str | None = None
 
 
@@ -25,3 +29,4 @@ class PatientRead(PatientBase):
 
     id: uuid.UUID
     created_at: datetime
+    updated_at: datetime

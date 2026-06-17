@@ -22,8 +22,10 @@ export function usePatient(id: string) {
 }
 
 export interface PatientCreateInput {
-  name: string
+  first_name: string
+  last_name: string
   date_of_birth: string
+  ward: string
   participant_code: string
 }
 
@@ -39,8 +41,10 @@ export function useCreatePatient() {
 }
 
 export interface PatientUpdateInput {
-  name?: string
+  first_name?: string
+  last_name?: string
   date_of_birth?: string
+  ward?: string
   participant_code?: string
 }
 
