@@ -17,6 +17,18 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7
+    container_name: mars-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   pipeline:
     build:
       context: ./pipeline
@@ -32,6 +44,18 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
+
+  # Dev-only database browser. OMIT in production — exposing a DB UI is a
+  # security risk. Reach at http://localhost:8080
+  # Login: System=PostgreSQL, Server=postgres, User/Password from .env, DB=mars
+  adminer:
+    image: adminer:latest
+    container_name: mars-adminer
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
 
 volumes:
   mars_pgdata:
