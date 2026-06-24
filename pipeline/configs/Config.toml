@@ -1,0 +1,63 @@
+###############################################################################
+## POSE2D-ONLY CONFIG                                                        ##
+###############################################################################
+
+[project]
+multi_person = false
+frame_rate = 30
+frame_range = "all"
+
+
+[pose]
+# Input file type inside rgb/cam0, rgb/cam1, etc.
+# Use "png" if your files are .png images.
+# Use "jpg" if your files are .jpg images.
+# Use "mp4" if each camera has a video file.
+vid_img_extension = "png"
+
+# Pose model
+# Good options:
+#   "Body_with_feet" = HALPE_26 body + feet
+#   "Whole_body"    = COCO_133 body + feet + hands + face
+#   "Body"          = COCO_17 body only
+pose_model = "Whole_body"
+
+# RTMLib speed/accuracy mode:
+#   "lightweight" = fastest
+#   "balanced"    = good default
+#   "performance" = slower but more accurate
+mode = "performance"
+
+# Run person detection every N frames.
+# 1 = most accurate, slower.
+# 4 = faster, usually okay for simple footage.
+det_frequency = 4
+
+# Device/backend
+device = "CPU"
+backend = "auto"
+
+# Tracking/sorting people across frames.
+# For single person, "sports2d" is okay.
+# For no tracking, use "none", but your current script may convert unknown values back to sports2d.
+tracking_mode = "sports2d"
+
+# Display live window while processing.
+display_detection = false
+
+# Set true to overwrite existing pose JSONs.
+overwrite_pose = false
+
+# Output options:
+# "none" = JSON only
+# "to_video" = JSON + annotated video
+# "to_images" = JSON + annotated images
+# ["to_video", "to_images"] = JSON + both
+save_video = "none"
+
+# Your script currently only supports OpenPose JSON output.
+output_format = "openpose"
+
+
+[logging]
+use_custom_logging = false

@@ -1,0 +1,6 @@
+.venvs/
+**/__pycache__/
+*.pyc
+data/
+*.mp4
+.git/
