@@ -1,39 +1,22 @@
 #!/usr/bin/env bash
 #
-# MARS project setup. Run once on a fresh clone, from the repo root:
+# MARS project setup. Run once on a fresh clone, from anywhere:
 #   ./scripts/setup.sh
 #
-# Works on macOS, Linux, and Windows (via Git Bash).
+# Cross-platform: macOS, Linux, and Windows (via Git Bash).
 # Checks prerequisites, creates .env, installs dependencies, starts the
-# database, applies migrations, and creates the test database.
+# database container, applies migrations, and creates the test database.
 
 set -euo pipefail
-
-# Always run from the repo root (one level up from this script).
 cd "$(dirname "$0")/.."
-
-# --- Colours for readable output (fall back to plain if unsupported) ---
-if [[ -t 1 ]]; then
-  BOLD=$(printf '\033[1m'); GREEN=$(printf '\033[32m')
-  YELLOW=$(printf '\033[33m'); RED=$(printf '\033[31m'); RESET=$(printf '\033[0m')
-else
-  BOLD=""; GREEN=""; YELLOW=""; RED=""; RESET=""
-fi
-
-step() { echo; echo "${BOLD}==> $1${RESET}"; }
-ok()   { echo "${GREEN}  [ok] $1${RESET}"; }
-warn() { echo "${YELLOW}  [!] $1${RESET}"; }
-fail() { echo "${RED}  [x] $1${RESET}"; }
+source scripts/_lib.sh
 
 # ============================================================
 # 1. Check prerequisites
 # ============================================================
 step "Checking prerequisites"
-
 missing=0
-
 check_cmd() {
-  # $1 = command, $2 = human name, $3 = install hint
   if command -v "$1" >/dev/null 2>&1; then
     ok "$2 found"
   else
@@ -41,30 +24,28 @@ check_cmd() {
     missing=1
   fi
 }
-
-check_cmd docker "Docker" "Install Docker Desktop: https://www.docker.com/products/docker-desktop/"
-check_cmd node "Node.js" "Install Node.js 20.19+ or 22.12+: https://nodejs.org/"
+check_cmd docker "Docker" "Install: https://docs.docker.com/get-docker/"
+check_cmd node "Node.js" "Install Node 20.19+ or 22.12+: https://nodejs.org/"
 check_cmd npm "npm" "Comes with Node.js: https://nodejs.org/"
 check_cmd uv "uv" "Install uv: https://docs.astral.sh/uv/getting-started/installation/"
 
 if [[ "$missing" -eq 1 ]]; then
-  echo
-  fail "Missing prerequisites above. Install them, then re-run this script."
-  exit 1
-fi
-
-if docker info >/dev/null 2>&1; then
-  ok "Docker daemon is running"
-else
-  fail "Docker is installed but not running. Start Docker Desktop and re-run."
+  echo; fail "Missing prerequisites above. Install them, then re-run."
   exit 1
 fi
 
 # ============================================================
-# 2. Create .env if absent
+# 2. Ensure Docker is running (starts it if possible)
+# ============================================================
+step "Ensuring Docker is running"
+if ! ensure_docker_running; then
+  exit 1
+fi
+
+# ============================================================
+# 3. Create .env if absent
 # ============================================================
 step "Setting up environment file (.env)"
-
 if [[ -f .env ]]; then
   warn ".env already exists -- leaving it untouched."
 else
@@ -80,24 +61,25 @@ else
 fi
 
 # ============================================================
-# 3. Install Python dependencies (uv workspace)
+# 4. Install Python dependencies
 # ============================================================
 step "Installing Python dependencies (uv sync)"
 uv sync
 ok "Python workspace dependencies installed."
 
 # ============================================================
-# 4. Install frontend dependencies
+# 5. Install frontend dependencies
 # ============================================================
 step "Installing frontend dependencies (npm install)"
 ( cd frontend && npm install )
 ok "Frontend dependencies installed."
 
 # ============================================================
-# 5. Start Postgres
+# 6. Start Postgres container
 # ============================================================
 step "Starting Postgres (docker compose up -d)"
 docker compose up -d
+ok "Postgres container created/started."
 
 echo "  Waiting for Postgres to be ready..."
 db_user=$(grep -E '^POSTGRES_USER=' .env | cut -d= -f2-)
@@ -115,14 +97,14 @@ for i in $(seq 1 30); do
 done
 
 # ============================================================
-# 6. Apply database migrations
+# 7. Apply migrations
 # ============================================================
 step "Applying database migrations (alembic upgrade head)"
 ( cd packages/api && uv run --env-file ../../.env alembic upgrade head )
 ok "Schema is up to date."
 
 # ============================================================
-# 7. Create the test database
+# 8. Create the test database
 # ============================================================
 step "Creating test database (mars_test)"
 if docker compose exec -T postgres psql -U "$db_user" -lqt | cut -d '|' -f 1 | grep -qw mars_test; then
@@ -130,6 +112,21 @@ if docker compose exec -T postgres psql -U "$db_user" -lqt | cut -d '|' -f 1 | g
 else
   docker compose exec -T postgres psql -U "$db_user" -c "CREATE DATABASE mars_test;"
   ok "Created mars_test."
+fi
+
+# ============================================================
+# 9. Seed a development test user
+# ============================================================
+step "Creating development test user"
+# Dev convenience only. Set MARS_DEV_SEED=0 to skip. NEVER rely on this
+# in staging/production — it creates a well-known credential.
+if [[ "${MARS_DEV_SEED:-1}" == "1" ]]; then
+  uv run --env-file .env python packages/api/scripts/create_user.py \
+    --name "Test User" --email test@test.com --password testtest \
+    --role clinician --if-not-exists
+  ok "Test user ready (test@test.com / testtest)."
+else
+  warn "MARS_DEV_SEED=0 — skipping test user creation."
 fi
 
 # ============================================================
@@ -142,9 +139,9 @@ echo
 echo "  1. Create your first user:"
 echo "       uv run --env-file .env python packages/api/scripts/create_user.py"
 echo
-echo "  2. Start the stack (in separate terminals):"
-echo "       ./scripts/start-api.sh        # FastAPI backend"
-echo "       ./scripts/start-frontend.sh   # React frontend"
+echo "  2. Start the stack (separate terminals):"
+echo "       ./scripts/start-api.sh"
+echo "       ./scripts/start-frontend.sh"
 echo "     (Postgres is already running from this setup.)"
 echo
 echo "  3. Open the app:  http://localhost:5173"
