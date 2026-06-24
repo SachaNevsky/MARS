@@ -16,7 +16,7 @@ from getpass import getpass
 
 from sqlalchemy import select
 
-from app.database import AsyncSessionLocal
+from shared.database import AsyncSessionLocal
 from shared.models import User
 from shared.security import hash_password
 

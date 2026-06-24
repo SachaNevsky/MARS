@@ -9,8 +9,8 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.config import settings
-from app.database import get_db
+from shared.config import settings
+from shared.database import get_db
 from app.main import app
 from shared.models import Base
 

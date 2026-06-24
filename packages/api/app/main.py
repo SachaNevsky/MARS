@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.database import get_db
+from shared.database import get_db
 from app.routers import auth, patients, visits
 
 app = FastAPI(title="MARS API")

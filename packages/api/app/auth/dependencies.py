@@ -5,8 +5,8 @@ from fastapi import Cookie, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.cookies import ACCESS_COOKIE
-from app.config import settings
-from app.database import get_db
+from shared.config import settings
+from shared.database import get_db
 from shared.models import User
 from shared.security import decode_token
 

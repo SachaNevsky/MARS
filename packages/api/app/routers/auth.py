@@ -16,8 +16,8 @@ from app.auth.cookies import (
     set_refresh_cookie,
 )
 from app.auth.dependencies import CurrentUser
-from app.config import settings
-from app.database import get_db
+from shared.config import settings
+from shared.database import get_db
 from shared.models import RefreshToken, User
 from shared.schemas import UserRead
 from shared.security import (

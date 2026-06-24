@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.audit import log_action
 from app.auth.dependencies import CurrentUser
-from app.database import get_db
+from shared.database import get_db
 from shared.models import Patient, Visit
 from shared.schemas import VisitCreate, VisitRead, VisitUpdate
 

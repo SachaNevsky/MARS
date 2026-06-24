@@ -2,7 +2,7 @@ from typing import Literal
 
 from fastapi import Response
 
-from app.config import settings
+from shared.config import settings
 
 ACCESS_COOKIE = "mars_access"
 REFRESH_COOKIE = "mars_refresh"

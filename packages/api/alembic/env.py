@@ -11,8 +11,8 @@ from alembic import context
 # access to the values within the .ini file in use.
 config = context.config
 
-# load DB URL from app config
-from app.config import settings
+# load DB URL from shared config
+from shared.config import settings
 from shared.models import Base
 config.set_main_option("sqlalchemy.url", settings.database_url)
 
