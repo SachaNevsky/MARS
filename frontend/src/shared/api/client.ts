@@ -15,6 +15,7 @@ interface RequestOptions {
   body?: unknown
   signal?: AbortSignal
   form?: URLSearchParams
+  formData?: FormData
 }
 
 const NO_AUTO_REFRESH_PATHS = new Set([
@@ -45,11 +46,13 @@ async function doFetch(
   path: string,
   options: RequestOptions,
 ): Promise<Response> {
-  const { method = 'GET', body, signal, form } = options
+  const { method = 'GET', body, signal, form, formData } = options
 
   const headers: Record<string, string> = {}
   let payload: BodyInit | undefined
-  if (form) {
+  if (formData) {
+    payload = formData
+  } else if (form) {
     headers['Content-Type'] = 'application/x-www-form-urlencoded'
     payload = form
   } else if (body !== undefined) {

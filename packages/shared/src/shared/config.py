@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     # Async job infrastructure.
     redis_url: str = "redis://localhost:6379/0"
     pipeline_url: str = "http://localhost:9000"
+    upload_dir: str = "./uploads"
 
     @property
     def sync_database_url(self) -> str:

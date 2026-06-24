@@ -1,3 +1,4 @@
+from shared.schemas.analysis import AnalysisRead, ResultRead
 from shared.schemas.auth import UserRead
 from shared.schemas.patient import (
     PatientCreate,
@@ -11,9 +12,11 @@ from shared.schemas.visit import (
 )
 
 __all__ = [
+    "AnalysisRead",
     "PatientCreate",
     "PatientRead",
     "PatientUpdate",
+    "ResultRead",
     "UserRead",
     "VisitCreate",
     "VisitRead",

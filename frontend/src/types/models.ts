@@ -29,28 +29,35 @@ export interface Visit {
 
 export type AnalysisStatus = 'queued' | 'processing' | 'complete' | 'failed'
 
+// One phase-normalised row from the pipeline (101 per analysis).
+// Keys match the pipeline's JSON exactly (spaces/hyphens included), so
+// access is bracket-style: row['shoulder elevation'].
+export interface KinematicsRow {
+  phase_0to1: number
+  phase_pct: number
+  'shoulder elevation': number
+  'shoulder plane of elevation': number
+  'shoulder flex sagittal proj': number
+  'shoulder abd frontal proj': number
+  'shoulder rot transverse proj': number
+  'elbow flex-ext': number
+  'trunk displacement norm': number
+  'elbow velocity norm': number
+  'wrist velocity norm': number
+}
+
+export interface Result {
+  kinematics_json: KinematicsRow[]
+}
+
 export interface Analysis {
   id: string
   visit_id: string
+  action: string
+  hand: string
   status: AnalysisStatus
   error_message: string | null
   created_at: string
   completed_at: string | null
-}
-
-export interface KinematicSeries {
-  label: string // e.g. "Shoulder Elevation"
-  unit: string // e.g. "degrees", "deg/s"
-  time: number[] // timestamps, seconds
-  values: number[] // measurement per timestamp
-}
-
-export interface Kinematics {
-  series: KinematicSeries[]
-}
-
-export interface Result {
-  id: string
-  analysis_id: string
-  kinematics: Kinematics
+  result: Result | null
 }

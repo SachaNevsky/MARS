@@ -21,6 +21,8 @@ class Analysis(Base, TimestampMixin):
         ForeignKey("visits.id"), nullable=False
     )
     video_path: Mapped[str] = mapped_column(String(1024), nullable=False)
+    action: Mapped[str] = mapped_column(String(50), nullable=False)
+    hand: Mapped[str] = mapped_column(String(10), nullable=False)
     status: Mapped[str] = mapped_column(
         String(50), nullable=False, default="queued"
     )
@@ -33,3 +35,4 @@ class Analysis(Base, TimestampMixin):
     result: Mapped["Result | None"] = relationship(
         back_populates="analysis", cascade="all, delete-orphan"
     )
+    
