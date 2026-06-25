@@ -65,6 +65,33 @@ async def create_analysis(
     if hand not in ALLOWED_HANDS:
         raise HTTPException(400, f"hand must be one of {sorted(ALLOWED_HANDS)}")
 
+    # One analysis per (visit, action, hand). Reject if one is in flight;
+    # replace a finished one (delete it first so the unique constraint and
+    # the new insert don't collide).
+    existing = await db.execute(
+        select(Analysis).where(
+            Analysis.visit_id == visit_id,
+            Analysis.action == action,
+            Analysis.hand == hand,
+        )
+    )
+    prior = existing.scalar_one_or_none()
+    if prior is not None:
+        if prior.status in ("queued", "processing"):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=(
+                    f"A {action}/{hand} analysis is already processing for "
+                    "this visit. Wait for it to finish before re-uploading."
+                ),
+            )
+        # Finished (complete/failed): remove it and its kept video, if any.
+        old_video = Path(prior.video_path)
+        await db.delete(prior)
+        await db.commit()
+        if old_video.is_file():
+            old_video.unlink(missing_ok=True)
+
     # Save the video where the worker can read it. Name it by a fresh id.
     upload_dir = Path(settings.upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)

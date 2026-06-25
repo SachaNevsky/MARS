@@ -83,7 +83,14 @@ export async function apiRequest<TResponse>(
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, `Request failed: ${response.status}`)
+    let detail = `Request failed: ${response.status}`
+    try {
+      const data = await response.json()
+      if (data?.detail) detail = data.detail
+    } catch {
+      // body wasn't JSON; keep the default message
+    }
+    throw new ApiError(response.status, detail)
   }
 
   if (response.status === 204) {

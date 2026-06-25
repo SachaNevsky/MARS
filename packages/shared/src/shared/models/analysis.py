@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shared.models.base import Base, TimestampMixin
@@ -15,6 +15,11 @@ if TYPE_CHECKING:
 
 class Analysis(Base, TimestampMixin):
     __tablename__ = "analyses"
+    __table_args__ = (
+        UniqueConstraint(
+            "visit_id", "action", "hand", name="uq_analysis_visit_action_hand"
+        ),
+    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     visit_id: Mapped[uuid.UUID] = mapped_column(

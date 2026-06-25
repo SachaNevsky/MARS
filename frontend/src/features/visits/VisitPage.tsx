@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { ApiError } from '@/shared/api/client'
 import {
   useCreateVisit,
   useDeleteVisit,
@@ -335,7 +336,11 @@ function UploadForm({
         </Button>
       </div>
       {createAnalysis.isError && (
-        <p className="text-sm text-red-600">Upload failed. Try again.</p>
+        <p className="text-sm text-red-600">
+          {createAnalysis.error instanceof ApiError
+            ? createAnalysis.error.message
+            : 'Upload failed. Try again.'}
+        </p>
       )}
     </div>
   )
