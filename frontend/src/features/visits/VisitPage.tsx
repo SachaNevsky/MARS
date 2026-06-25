@@ -250,11 +250,12 @@ function UploadForm({
   const [video, setVideo] = useState<File | null>(null)
   const [action, setAction] = useState('drink')
   const [hand, setHand] = useState('left')
+  const [keepVideo, setKeepVideo] = useState(false)
 
   const handleRun = () => {
     if (!video) return
     createAnalysis.mutate(
-      { video, action, hand },
+      { video, action, hand, keepVideo },
       {
         onSuccess: () => {
           // Clear the form so another video can be uploaded.
@@ -318,6 +319,15 @@ function UploadForm({
               </option>
             ))}
           </select>
+        </label>
+
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={keepVideo}
+            onChange={(e) => setKeepVideo(e.target.checked)}
+          />
+          <span className="text-gray-700">Keep video after processing</span>
         </label>
 
         <Button onClick={handleRun} disabled={!video || createAnalysis.isPending}>

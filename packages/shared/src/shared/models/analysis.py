@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shared.models.base import Base, TimestampMixin
@@ -23,6 +23,9 @@ class Analysis(Base, TimestampMixin):
     video_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     action: Mapped[str] = mapped_column(String(50), nullable=False)
     hand: Mapped[str] = mapped_column(String(10), nullable=False)
+    keep_video: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
     status: Mapped[str] = mapped_column(
         String(50), nullable=False, default="queued"
     )

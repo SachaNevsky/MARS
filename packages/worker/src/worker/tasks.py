@@ -83,4 +83,10 @@ def run_analysis(
         analysis.status = "complete"
         analysis.completed_at = datetime.now(timezone.utc)
         db.commit()
+        if not analysis.keep_video:
+            try:
+                video.unlink(missing_ok=True)
+                logger.info("Deleted video for %s.", analysis_id)
+            except OSError as exc:
+                logger.warning("Could not delete %s: %s", video, exc)
         logger.info("Analysis %s complete.", analysis_id)
