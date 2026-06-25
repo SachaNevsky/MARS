@@ -30,9 +30,5 @@ __pycache__/
 .venv/
 results.txt
 tree.txt
+.venvs
 uploads/
-.venvsuploads/
-result.json
-result_left.json
-container_kinematics_left.json
-container_pose_3d_raw.json

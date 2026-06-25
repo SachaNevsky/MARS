@@ -75,11 +75,11 @@ step "Installing frontend dependencies (npm install)"
 ok "Frontend dependencies installed."
 
 # ============================================================
-# 6. Start Postgres container
+# 6. Start infrastructure containers
 # ============================================================
-step "Starting Postgres (docker compose up -d)"
+step "Starting infrastructure (docker compose up -d)"
 docker compose up -d
-ok "Postgres container created/started."
+ok "Infrastructure containers created/started."
 
 echo "  Waiting for Postgres to be ready..."
 db_user=$(grep -E '^POSTGRES_USER=' .env | cut -d= -f2-)
@@ -141,6 +141,7 @@ echo "       uv run --env-file .env python packages/api/scripts/create_user.py"
 echo
 echo "  2. Start the stack (separate terminals):"
 echo "       ./scripts/start-api.sh"
+echo "       ./scripts/start-worker.sh"
 echo "       ./scripts/start-frontend.sh"
 echo "     (Postgres is already running from this setup.)"
 echo

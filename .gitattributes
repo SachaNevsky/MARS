@@ -1,1 +1,6 @@
+# Shell scripts must always use LF, even on Windows, or they break on
+# Linux/macOS with "bad interpreter: ...^M" errors.
+*.sh text eol=lf
+
+# PoseFormer checkpoint via Git LFS.
 pipeline/functions/pose_3d_req/checkpoint/*.bin filter=lfs diff=lfs merge=lfs -text
