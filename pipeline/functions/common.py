@@ -25,9 +25,20 @@ import logging
 from anytree import PreOrderIter
 
 import matplotlib.pyplot as plt
-from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
-from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
-from PyQt5.QtWidgets import QMainWindow, QApplication, QWidget, QTabWidget, QVBoxLayout
+try:
+    from matplotlib.backends.backend_qt5agg import (
+        FigureCanvasQTAgg as FigureCanvas,
+        NavigationToolbar2QT as NavigationToolbar,
+    )
+except ImportError:
+    FigureCanvas = None
+    NavigationToolbar = None
+try:
+    from PyQt5.QtWidgets import (
+        QMainWindow, QApplication, QWidget, QTabWidget, QVBoxLayout,
+    )
+except ImportError:
+    QMainWindow = QApplication = QWidget = QTabWidget = QVBoxLayout = None
 import warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="c3d")
 

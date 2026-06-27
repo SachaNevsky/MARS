@@ -41,7 +41,9 @@ COPY . /app
 RUN python3.12 -m venv /app/.venvs/pose2d_py312 \
     && /app/.venvs/pose2d_py312/bin/python -m pip install --upgrade pip \
     && /app/.venvs/pose2d_py312/bin/python -m pip install \
-        -r /app/requirements/requirements_pose2d_py312.txt
+        -r /app/requirements/requirements_pose2d_py312.txt \
+    && /app/.venvs/pose2d_py312/bin/python -m pip install --no-deps \
+        pose2sim==0.10.27
 
 # 2. poseformer_py39 (stage 2)
 RUN python3.9 -m venv /app/.venvs/poseformer_py39 \

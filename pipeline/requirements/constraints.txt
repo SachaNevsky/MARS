@@ -1,0 +1,6 @@
+# Exclude GUI-only dependencies that pose2sim pulls in transitively.
+# The headless pipeline never uses them, and PyQt5 has no prebuilt Linux
+# aarch64 wheel (it would source-build and fail without qmake).
+# Pinning to an impossible spec makes pip skip them.
+PyQt5 ; sys_platform == "no_such_platform"
+mpl-interactions ; sys_platform == "no_such_platform"
