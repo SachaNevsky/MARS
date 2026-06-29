@@ -45,7 +45,7 @@ services:
       retries: 5
       start_period: 30s
 
-  # Dev-only database browser. OMIT in production — exposing a DB UI is a
+  # Dev-only database browser. OMIT in production - exposing a DB UI is a
   # security risk. Reach at http://localhost:8080
   # Login: System=PostgreSQL, Server=postgres, User/Password from .env, DB=mars
   adminer:

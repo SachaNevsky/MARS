@@ -64,7 +64,7 @@ async def create_user(
         existing = await db.execute(select(User).where(User.email == email))
         if existing.scalar_one_or_none() is not None:
             if if_not_exists:
-                print(f"User {email} already exists — skipping.")
+                print(f"User {email} already exists - skipping.")
                 return
             sys.exit(f"A user with email {email} already exists.")
 

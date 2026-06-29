@@ -6,7 +6,7 @@ const authKeys = {
   me: ['auth', 'me'] as const,
 }
 
-// "Am I logged in?" — calls /auth/me. 401 = not logged in.
+// "Am I logged in?" - calls /auth/me. 401 = not logged in.
 export function useCurrentUser() {
   return useQuery({
     queryKey: authKeys.me,
@@ -44,7 +44,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => apiRequest<void>('/auth/logout', { method: 'POST' }),
     onSuccess: () => {
-      // Wipe ALL cached data — patient lists etc. belonged to the
+      // Wipe ALL cached data - patient lists etc. belonged to the
       // previous user and shouldn't carry over.
       queryClient.clear()
     },

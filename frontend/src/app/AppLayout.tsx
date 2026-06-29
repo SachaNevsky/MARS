@@ -7,10 +7,9 @@ function SidebarLink({ to, label }: { to: string; label: string }) {
       to={to}
       end
       className={({ isActive }) =>
-        `block rounded-md px-3 py-2 text-sm font-medium ${
-          isActive
-            ? 'bg-blue-100 text-blue-800'
-            : 'text-gray-700 hover:bg-gray-100'
+        `block rounded-md px-3 py-2 text-sm font-medium ${isActive
+          ? 'bg-blue-100 text-blue-800'
+          : 'text-gray-700 hover:bg-gray-100'
         }`
       }
     >
@@ -78,7 +77,7 @@ export function AppLayout() {
         </div>
       </aside>
 
-      {/* Main content area — no top bar */}
+      {/* Main content area - no top bar */}
       <main className="flex-1 overflow-auto p-6">
         <Outlet />
       </main>

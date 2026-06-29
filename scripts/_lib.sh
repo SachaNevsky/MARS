@@ -27,8 +27,6 @@ docker_running() {
   docker info >/dev/null 2>&1
 }
 
-# Wait for the Docker daemon, showing an animated "..." that refreshes
-# on one line. $1 = max seconds to wait (default 120).
 _wait_for_docker() {
   local max="${1:-120}"
   local waited=0
@@ -38,20 +36,17 @@ _wait_for_docker() {
       printf "\r  Docker is ready.            \n"
       return 0
     fi
-    # Build a string of 1-3 dots, padded to clear the previous frame.
     local dots
     dots=$(printf '%*s' "$dots_count" '' | tr ' ' '.')
     printf "\r  Waiting for Docker %-3s" "$dots"
     dots_count=$(( (dots_count % 3) + 1 ))
     sleep 0.5
-    waited=$(( waited + 1 ))   # ~0.5s per loop; max is loop-count, see note
+    waited=$(( waited + 1 ))
   done
-  printf "\r                              \r"  # clear the line
+  printf "\r                              \r" 
   return 1
 }
 
-# Ensure the Docker daemon is running; start it for the current OS.
-# Returns 0 if Docker ends up running, 1 otherwise.
 ensure_docker_running() {
   if docker_running; then
     ok "Docker daemon is running."
@@ -65,7 +60,6 @@ ensure_docker_running() {
   case "$os" in
     linux)
       if command -v systemctl >/dev/null 2>&1; then
-        # Do NOT redirect output: sudo needs to show its password prompt.
         echo "  (sudo may prompt for your password to start the Docker service)"
         if ! sudo systemctl start docker; then
           fail "Failed to start Docker. Start it manually: sudo systemctl start docker"
@@ -97,7 +91,6 @@ ensure_docker_running() {
       ;;
   esac
 
-  # Wait for the daemon. Linux (systemctl) is near-instant; Desktop is slow.
   local timeout=120
   [[ "$os" == "linux" ]] && timeout=30
   if _wait_for_docker "$timeout"; then
@@ -107,9 +100,6 @@ ensure_docker_running() {
   return 1
 }
 
-# Detect the Linux distro family for package-manager hints.
-# Reads /etc/os-release (the standard location). Uses ID and ID_LIKE so
-# derivatives (Mint, Manjaro, Pop!_OS, etc.) map to their base family.
 detect_linux_distro() {
   if [[ -r /etc/os-release ]]; then
     . /etc/os-release
@@ -125,16 +115,11 @@ detect_linux_distro() {
   fi
 }
 
-# Print OS-appropriate install guidance for a missing tool, indented to
-# line up under the [x] failure message.
-# Usage: install_hint <docker|node|npm|uv>
 install_hint() {
   local tool="$1"
   local os
   os=$(detect_os)
 
-  # Docker is always a link to the official per-distro/per-OS guide — its
-  # install is multi-step and changes over time, so a link never goes stale.
   if [[ "$tool" == "docker" ]]; then
     case "$os" in
       linux)
@@ -154,7 +139,6 @@ install_hint() {
     return
   fi
 
-  # node / npm — embed the simple package-manager command plus a fallback link.
   if [[ "$tool" == "node" || "$tool" == "npm" ]]; then
     case "$os" in
       linux)
@@ -163,7 +147,7 @@ install_hint() {
           debian) echo "      sudo apt install nodejs npm" ;;
           arch)   echo "      sudo pacman -S nodejs npm" ;;
           suse)   echo "      sudo zypper install nodejs npm" ;;
-          *)      echo "      Install Node.js (includes npm) — see link below." ;;
+          *)      echo "      Install Node.js (includes npm) - see link below." ;;
         esac
         echo "      Or download: https://nodejs.org/"
         ;;
@@ -180,7 +164,6 @@ install_hint() {
     return
   fi
 
-  # uv — use astral's official installer (reliable across distros), plus link.
   if [[ "$tool" == "uv" ]]; then
     case "$os" in
       windows)

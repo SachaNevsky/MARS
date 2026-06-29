@@ -84,6 +84,6 @@ async def test_duplicate_participant_code_rejected(
     first = await auth_client.post("/patients", json=PATIENT_PAYLOAD)
     assert first.status_code == 201
 
-    # Same participant_code again — DB unique constraint should reject it.
+    # Same participant_code again - DB unique constraint should reject it.
     second = await auth_client.post("/patients", json=PATIENT_PAYLOAD)
     assert second.status_code >= 400  # currently a 500 from the IntegrityError

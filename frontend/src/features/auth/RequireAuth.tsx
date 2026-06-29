@@ -21,7 +21,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   }
 
   if (!user) {
-    // Some other failure (network, server error) — show a generic message
+    // Some other failure (network, server error) - show a generic message
     // rather than silently redirecting.
     return <p>Could not verify session. Please try again.</p>
   }

@@ -1,6 +1,6 @@
 """Thin Celery client for the API to enqueue jobs.
 
-The API does NOT import the worker package — it publishes by task name to
+The API does NOT import the worker package - it publishes by task name to
 the same Redis broker. Both sides read redis_url from shared.config, so the
 broker is the single source of truth and there's no api->worker dependency.
 """

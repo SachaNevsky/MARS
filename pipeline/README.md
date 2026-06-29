@@ -3,9 +3,9 @@
 Single-trial, single-camera pipeline that goes from a video to biomechanical
 kinematics. Three stages:
 
-1. **2D pose estimation** — Pose2Sim / RTMLib
-2. **3D pose estimation** — PoseFormerV2 (monocular lifting)
-3. **Biomechanical analysis** — kinematics from the 3D pose
+1. **2D pose estimation** - Pose2Sim / RTMLib
+2. **3D pose estimation** - PoseFormerV2 (monocular lifting)
+3. **Biomechanical analysis** - kinematics from the 3D pose
 
 Two Python environments are used because stages 1/3 and stage 2 need different
 Python versions.
@@ -176,12 +176,12 @@ Both environments are CPU-compatible.
 
 ## Troubleshooting
 
-- **`py` not found** — install Python from python.org with the launcher option.
-- **3.12 / 3.9 missing** — check with `py -3.12 --version` / `py -3.9 --version`.
-- **`cv2` missing** — reinstall: `.venvs\pose2d_py312\Scripts\python.exe -m pip install -r requirements\requirements_pose2d_py312.txt`.
-- **Checkpoint missing** — confirm `functions/pose_3d_req/checkpoint/27_243_45.2.bin` exists.
-- **Stage 2 can't find 2D JSONs** — confirm stage 1 produced files in `data/<trial>/pose_2d/`.
-- **Stage 3 can't find 3D pose** — confirm `data/<trial>/pose_3d/pose_3d_raw.json` exists.
+- **`py` not found** - install Python from python.org with the launcher option.
+- **3.12 / 3.9 missing** - check with `py -3.12 --version` / `py -3.9 --version`.
+- **`cv2` missing** - reinstall: `.venvs\pose2d_py312\Scripts\python.exe -m pip install -r requirements\requirements_pose2d_py312.txt`.
+- **Checkpoint missing** - confirm `functions/pose_3d_req/checkpoint/27_243_45.2.bin` exists.
+- **Stage 2 can't find 2D JSONs** - confirm stage 1 produced files in `data/<trial>/pose_2d/`.
+- **Stage 3 can't find 3D pose** - confirm `data/<trial>/pose_3d/pose_3d_raw.json` exists.
 
 ---
 

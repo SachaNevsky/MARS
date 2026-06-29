@@ -56,7 +56,7 @@ def run_analysis(
                     timeout=900.0,  # pipeline is slow on CPU
                 )
         except _RETRYABLE as exc:
-            # Transient — retry with exponential backoff (10s, 20s, 40s).
+            # Transient - retry with exponential backoff (10s, 20s, 40s).
             logger.warning("Pipeline unreachable (%s); retrying.", exc)
             raise self.retry(exc=exc, countdown=10 * (2**self.request.retries))
 

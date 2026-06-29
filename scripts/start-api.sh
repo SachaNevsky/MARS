@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Start the FastAPI dev server with auto-reload. Cross-platform.
-# Run from anywhere: ./scripts/start-api.sh   (Ctrl+C to stop)
+# Start the FastAPI dev server with auto-reload.
+# Run from anywhere: ./scripts/start-api.sh
 
 set -euo pipefail
 cd "$(dirname "$0")/.."

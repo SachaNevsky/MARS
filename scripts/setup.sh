@@ -115,15 +115,13 @@ fi
 # 9. Seed a development test user
 # ============================================================
 step "Creating development test user"
-# Dev convenience only. Set MARS_DEV_SEED=0 to skip. NEVER rely on this
-# in staging/production — it creates a well-known credential.
 if [[ "${MARS_DEV_SEED:-1}" == "1" ]]; then
   uv run --env-file .env python packages/api/scripts/create_user.py \
     --name "Test User" --email test@test.com --password testtest \
     --role clinician --if-not-exists
   ok "Test user ready (test@test.com / testtest)."
 else
-  warn "MARS_DEV_SEED=0 — skipping test user creation."
+  warn "MARS_DEV_SEED=0 - skipping test user creation."
 fi
 
 # ============================================================

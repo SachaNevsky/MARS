@@ -62,7 +62,7 @@ async def test_me_returns_user_when_authenticated(
 ) -> None:
     await _make_user(db_session)
 
-    # Log in — the client stores the cookies and reuses them.
+    # Log in - the client stores the cookies and reuses them.
     await client.post(
         "/auth/login",
         data={"username": "clinician@test.com", "password": "test-password"},

@@ -5,7 +5,7 @@ import { StatusBadge } from '@/shared/components/StatusBadge'
 import { Input } from '@/shared/components/ui/Input'
 import { calculateAge, fullName } from '@/shared/format'
 
-// TEMP — status not in schema yet.
+// TEMP - status not in schema yet.
 function patientStatus(): 'TEMP' {
   return 'TEMP'
 }
@@ -131,7 +131,7 @@ export function PatientListPage() {
                       {fullName(patient)}
                     </span>
                     <div className="text-xs text-gray-500">
-                      {age !== null ? `${age} years` : '—'}
+                      {age !== null ? `${age} years` : '-'}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-gray-700">{patient.ward}</td>

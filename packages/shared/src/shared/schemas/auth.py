@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr
 
 
 class UserRead(BaseModel):
-    """The currently authenticated user — never includes the password hash."""
+    """The currently authenticated user - never includes the password hash."""
 
     model_config = ConfigDict(from_attributes=True)
 

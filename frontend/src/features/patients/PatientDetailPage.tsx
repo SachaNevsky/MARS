@@ -51,7 +51,7 @@ function PatientDetailView({ patient }: { patient: Patient }) {
               {fullName(patient)}
             </h1>
             <p className="text-sm text-gray-500">
-              {age !== null ? `${age} years` : '—'}
+              {age !== null ? `${age} years` : '-'}
             </p>
             <p className="text-sm text-gray-500">
               DOB {formatDate(patient.date_of_birth)}

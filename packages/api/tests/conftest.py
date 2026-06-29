@@ -22,7 +22,7 @@ def _test_database_url() -> str:
 
 
 # Everything function-scoped: each test gets its own engine, connection,
-# transaction, and event loop — no cross-loop sharing, which is what caused
+# transaction, and event loop - no cross-loop sharing, which is what caused
 # the asyncpg "different loop" errors.
 @pytest_asyncio.fixture
 async def engine() -> AsyncGenerator[Any]:

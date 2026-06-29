@@ -9,7 +9,7 @@ REFRESH_COOKIE = "mars_refresh"
 
 # Both cookies use root path. Path-scoping the refresh cookie to /auth was
 # intended as defense-in-depth, but it breaks when a proxy (Vite in dev,
-# Nginx in prod) prefixes requests with /api — the browser then refuses
+# Nginx in prod) prefixes requests with /api - the browser then refuses
 # to send the cookie. Since the cookie is httpOnly + same-origin + SameSite,
 # the practical security difference is negligible.
 _COOKIE_PATH = "/"
