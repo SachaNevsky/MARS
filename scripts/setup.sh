@@ -2,10 +2,6 @@
 #
 # MARS project setup. Run once on a fresh clone, from anywhere:
 #   ./scripts/setup.sh
-#
-# Cross-platform: macOS, Linux, and Windows (via Git Bash).
-# Checks prerequisites, creates .env, installs dependencies, starts the
-# database container, applies migrations, and creates the test database.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,14 +16,15 @@ check_cmd() {
   if command -v "$1" >/dev/null 2>&1; then
     ok "$2 found"
   else
-    fail "$2 not found. $3"
+    fail "$2 not found. Install it with:"
+    install_hint "$1"
     missing=1
   fi
 }
-check_cmd docker "Docker" "Install: https://docs.docker.com/get-docker/"
-check_cmd node "Node.js" "Install Node 20.19+ or 22.12+: https://nodejs.org/"
-check_cmd npm "npm" "Comes with Node.js: https://nodejs.org/"
-check_cmd uv "uv" "Install uv: https://docs.astral.sh/uv/getting-started/installation/"
+check_cmd docker "Docker"
+check_cmd node "Node.js"
+check_cmd npm "npm"
+check_cmd uv "uv"
 
 if [[ "$missing" -eq 1 ]]; then
   echo; fail "Missing prerequisites above. Install them, then re-run."

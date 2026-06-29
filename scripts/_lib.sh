@@ -106,3 +106,91 @@ ensure_docker_running() {
   fail "Docker did not become ready in time."
   return 1
 }
+
+# Detect the Linux distro family for package-manager hints.
+# Reads /etc/os-release (the standard location). Uses ID and ID_LIKE so
+# derivatives (Mint, Manjaro, Pop!_OS, etc.) map to their base family.
+detect_linux_distro() {
+  if [[ -r /etc/os-release ]]; then
+    . /etc/os-release
+    case "${ID:-} ${ID_LIKE:-}" in
+      *fedora*|*rhel*|*centos*) echo "fedora" ;;
+      *debian*|*ubuntu*)        echo "debian" ;;
+      *arch*)                   echo "arch" ;;
+      *suse*)                   echo "suse" ;;
+      *)                        echo "unknown" ;;
+    esac
+  else
+    echo "unknown"
+  fi
+}
+
+# Print OS-appropriate install guidance for a missing tool, indented to
+# line up under the [x] failure message.
+# Usage: install_hint <docker|node|npm|uv>
+install_hint() {
+  local tool="$1"
+  local os
+  os=$(detect_os)
+
+  # Docker is always a link to the official per-distro/per-OS guide — its
+  # install is multi-step and changes over time, so a link never goes stale.
+  if [[ "$tool" == "docker" ]]; then
+    case "$os" in
+      linux)
+        case "$(detect_linux_distro)" in
+          fedora) echo "      Install guide: https://docs.docker.com/engine/install/fedora/" ;;
+          debian) echo "      Install guide: https://docs.docker.com/engine/install/ubuntu/" ;;
+          arch)   echo "      Install guide: https://wiki.archlinux.org/title/Docker" ;;
+          suse)   echo "      Install guide: https://docs.docker.com/engine/install/sles/" ;;
+          *)      echo "      Install guide: https://docs.docker.com/engine/install/" ;;
+        esac
+        ;;
+      macos|windows)
+        echo "      Download Docker Desktop: https://www.docker.com/products/docker-desktop/" ;;
+      *)
+        echo "      Install guide: https://docs.docker.com/get-docker/" ;;
+    esac
+    return
+  fi
+
+  # node / npm — embed the simple package-manager command plus a fallback link.
+  if [[ "$tool" == "node" || "$tool" == "npm" ]]; then
+    case "$os" in
+      linux)
+        case "$(detect_linux_distro)" in
+          fedora) echo "      sudo dnf install nodejs npm" ;;
+          debian) echo "      sudo apt install nodejs npm" ;;
+          arch)   echo "      sudo pacman -S nodejs npm" ;;
+          suse)   echo "      sudo zypper install nodejs npm" ;;
+          *)      echo "      Install Node.js (includes npm) — see link below." ;;
+        esac
+        echo "      Or download: https://nodejs.org/"
+        ;;
+      macos)
+        echo "      brew install node"
+        echo "      Or download: https://nodejs.org/"
+        ;;
+      windows)
+        echo "      Download: https://nodejs.org/"
+        ;;
+      *)
+        echo "      Download Node.js (includes npm): https://nodejs.org/" ;;
+    esac
+    return
+  fi
+
+  # uv — use astral's official installer (reliable across distros), plus link.
+  if [[ "$tool" == "uv" ]]; then
+    case "$os" in
+      windows)
+        echo "      See: https://docs.astral.sh/uv/getting-started/installation/"
+        ;;
+      *)
+        echo "      curl -LsSf https://astral.sh/uv/install.sh | sh"
+        echo "      Or see: https://docs.astral.sh/uv/getting-started/installation/"
+        ;;
+    esac
+    return
+  fi
+}
