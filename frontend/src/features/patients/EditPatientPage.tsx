@@ -33,7 +33,6 @@ function EditPatientForm({ patient }: { patient: Patient }) {
   const [firstName, setFirstName] = useState(patient.first_name)
   const [lastName, setLastName] = useState(patient.last_name)
   const [dob, setDob] = useState<string | null>(patient.date_of_birth)
-  const [ward, setWard] = useState(patient.ward)
   const [participantCode, setParticipantCode] = useState(
     patient.participant_code,
   )
@@ -46,7 +45,6 @@ function EditPatientForm({ patient }: { patient: Patient }) {
         first_name: firstName,
         last_name: lastName,
         date_of_birth: dob,
-        ward,
         participant_code: participantCode,
       },
       {
@@ -110,21 +108,6 @@ function EditPatientForm({ patient }: { patient: Patient }) {
             initialMonth={initialParts.month}
             initialYear={initialParts.year}
             onChange={setDob}
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="ward"
-            className="mb-1 block text-sm font-medium text-gray-700"
-          >
-            Ward
-          </label>
-          <Input
-            id="ward"
-            value={ward}
-            onChange={(e) => setWard(e.target.value)}
-            required
-            className="w-full"
           />
         </div>
         <div>

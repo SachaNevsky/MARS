@@ -11,7 +11,7 @@ export interface Patient {
   first_name: string
   last_name: string
   date_of_birth: string
-  ward: string
+  ward: string | null
   participant_code: string
   created_at: string
   updated_at: string

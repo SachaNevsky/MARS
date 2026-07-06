@@ -12,8 +12,7 @@ export function NewPatientPage() {
 
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
-  const [dob, setDob] = useState<string | null>(null) // ISO or null when invalid
-  const [ward, setWard] = useState('')
+  const [dob, setDob] = useState<string | null>(null)
   const [participantCode, setParticipantCode] = useState('')
 
   const handleSubmit = (e: SyntheticEvent) => {
@@ -24,7 +23,6 @@ export function NewPatientPage() {
         first_name: firstName,
         last_name: lastName,
         date_of_birth: dob,
-        ward,
         participant_code: participantCode,
       },
       {
@@ -81,21 +79,6 @@ export function NewPatientPage() {
             Date of birth
           </span>
           <DateInput onChange={setDob} />
-        </div>
-        <div>
-          <label
-            htmlFor="ward"
-            className="mb-1 block text-sm font-medium text-gray-700"
-          >
-            Ward
-          </label>
-          <Input
-            id="ward"
-            value={ward}
-            onChange={(e) => setWard(e.target.value)}
-            required
-            className="w-full"
-          />
         </div>
         <div>
           <label

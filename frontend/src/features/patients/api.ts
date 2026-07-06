@@ -25,7 +25,6 @@ export interface PatientCreateInput {
   first_name: string
   last_name: string
   date_of_birth: string
-  ward: string
   participant_code: string
 }
 
@@ -44,7 +43,6 @@ export interface PatientUpdateInput {
   first_name?: string
   last_name?: string
   date_of_birth?: string
-  ward?: string
   participant_code?: string
 }
 
