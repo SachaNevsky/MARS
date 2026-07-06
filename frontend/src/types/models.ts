@@ -55,6 +55,7 @@ export interface Analysis {
   visit_id: string
   action: string
   hand: string
+  number: number
   status: AnalysisStatus
   error_message: string | null
   created_at: string

@@ -77,3 +77,31 @@ export function useCreateAnalysis(patientId: string, visitId: string) {
     },
   })
 }
+
+export function useCreateAnalysisForVisit(patientId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      visitId,
+      data,
+    }: {
+      visitId: string
+      data: CreateAnalysisInput
+    }) => {
+      const formData = new FormData()
+      formData.append('video', data.video)
+      formData.append('action', data.action)
+      formData.append('hand', data.hand)
+      formData.append('keep_video', data.keepVideo ? 'true' : 'false')
+      return apiRequest<Analysis>(base(patientId, visitId), {
+        method: 'POST',
+        formData,
+      })
+    },
+    onSuccess: (_res, { visitId }) => {
+      queryClient.invalidateQueries({
+        queryKey: analysisKeys.forVisit(patientId, visitId),
+      })
+    },
+  })
+}

@@ -17,6 +17,7 @@ class AnalysisRead(BaseModel):
     visit_id: uuid.UUID
     action: str
     hand: str
+    number: int
     status: str
     error_message: str | None
     created_at: datetime

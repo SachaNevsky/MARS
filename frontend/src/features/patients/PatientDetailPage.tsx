@@ -1,9 +1,8 @@
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usePatient } from '@/features/patients/api'
 import { useVisits } from '@/features/visits/api'
-import { StatusBadge } from '@/shared/components/StatusBadge'
 import { Button } from '@/shared/components/ui/Button'
-import { calculateAge, formatDate, formatDateTime, fullName } from '@/shared/format'
+import { calculateAge, formatDate, fullName } from '@/shared/format'
 import type { Patient } from '@/types/models'
 
 export function PatientDetailPage() {
@@ -26,13 +25,8 @@ function PatientDetailView({ patient }: { patient: Patient }) {
   const navigate = useNavigate()
   const visitsQuery = useVisits(patient.id)
 
-  const handleStartAssessment = () => {
-    navigate(`/patients/${patient.id}/assessment/new`)
-  }
-
   const age = calculateAge(patient.date_of_birth)
   const visits = visitsQuery.data ?? []
-  const latestVisit = visits[0]
 
   return (
     <div className="space-y-6">
@@ -42,75 +36,55 @@ function PatientDetailView({ patient }: { patient: Patient }) {
         </Link>
       </p>
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-stretch">
-        {/* Identity */}
-        <div className="flex items-start gap-4 lg:w-1/3">
-          <div className="h-14 w-14 shrink-0 rounded-full bg-gray-300" aria-hidden />
-          <div className="flex-1">
-            <h1 className="text-2xl font-bold text-gray-900">
-              {fullName(patient)}
-            </h1>
-            <p className="text-sm text-gray-500">
-              {age !== null ? `${age} years` : '-'}
-            </p>
-            <p className="text-sm text-gray-500">
-              DOB {formatDate(patient.date_of_birth)}
-            </p>
-            <p className="text-sm text-gray-500">Ward {patient.ward}</p>
-            <Link to={`/patients/${patient.id}/edit`}>
-              <Button variant="secondary" className="mt-2">
-                Edit details
-              </Button>
-            </Link>
-          </div>
-        </div>
-
-        {/* Overview cards */}
-        <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-2">
-          <section className="rounded-lg border border-gray-200 bg-white p-4">
-            <h2 className="mb-2 text-sm font-semibold text-gray-700">
-              Latest progress
-            </h2>
-            {latestVisit ? (
-              <p className="text-sm text-gray-600">
-                Last assessment {formatDate(latestVisit.date)}
-              </p>
-            ) : (
-              <p className="text-sm text-gray-500">No assessments yet.</p>
-            )}
-            <div className="mt-2">
-              <span className="mr-2 text-sm text-gray-500">
-                Current status:
-              </span>
-              <StatusBadge status="TEMP" />
-            </div>
-          </section>
-
-          <section className="rounded-lg border border-gray-200 bg-white p-4">
-            <h2 className="mb-2 text-sm font-semibold text-gray-700">
-              Upcoming sessions
-            </h2>
-            <p className="text-sm text-gray-500">TEMP</p>
-          </section>
+      {/* Patient information */}
+      <div className="flex items-start gap-4">
+        <div className="h-14 w-14 shrink-0 rounded-full bg-gray-300" aria-hidden />
+        <div className="flex-1">
+          <h1 className="text-2xl font-bold text-gray-900">
+            {fullName(patient)}
+          </h1>
+          <p className="text-sm text-gray-500">
+            {age !== null ? `${age} years` : '-'} · DOB{' '}
+            {formatDate(patient.date_of_birth)}
+          </p>
+          <Link to={`/patients/${patient.id}/edit`}>
+            <Button variant="secondary" className="mt-2">
+              Edit details
+            </Button>
+          </Link>
         </div>
       </div>
 
+      {/* Results over time (placeholder) */}
+      <section className="rounded-lg border border-gray-200 bg-white p-4">
+        <h2 className="mb-2 text-sm font-semibold text-gray-700">
+          Results over time
+        </h2>
+        <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-400">
+          Progress charts here.
+        </p>
+      </section>
+
+      {/* Start new assessment */}
+      <Button
+        onClick={() => navigate(`/patients/${patient.id}/assessment/new`)}
+        className="w-full py-4 text-base"
+      >
+        Start New Arm Movement Assessment
+      </Button>
+
+      {/* Previous visits */}
       <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Assessment History
-          </h2>
-          <Button onClick={handleStartAssessment}>
-            Start New Arm Movement Assessment
-          </Button>
-        </div>
+        <h2 className="mb-3 text-lg font-semibold text-gray-900">
+          Previous visits
+        </h2>
 
         {visitsQuery.isLoading && (
           <p className="text-sm text-gray-500">Loading…</p>
         )}
         {visits.length === 0 && !visitsQuery.isLoading && (
           <p className="rounded-lg border border-dashed border-gray-300 p-4 text-sm text-gray-500">
-            No assessments yet.
+            No visits yet.
           </p>
         )}
         {visits.length > 0 && (
@@ -119,18 +93,10 @@ function PatientDetailView({ patient }: { patient: Patient }) {
               <li key={visit.id}>
                 <Link
                   to={`/patients/${patient.id}/visits/${visit.id}`}
-                  className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-3 hover:border-blue-400 hover:bg-blue-50"
+                  className="block rounded-lg border border-gray-200 bg-white px-4 py-3 hover:border-blue-400 hover:bg-blue-50"
                 >
-                  <span>
-                    <span className="block text-sm font-medium text-gray-900">
-                      {formatDate(visit.date)}
-                    </span>
-                    <span className="block text-xs text-gray-500">
-                      Last updated {formatDateTime(visit.updated_at)}
-                    </span>
-                  </span>
-                  <span className="text-xs text-gray-500">
-                    {visit.notes ? 'Note recorded' : 'No note'}
+                  <span className="text-sm font-medium text-gray-900">
+                    {formatDate(visit.date)}
                   </span>
                 </Link>
               </li>

@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from shared.models.base import Base, TimestampMixin
@@ -15,11 +15,6 @@ if TYPE_CHECKING:
 
 class Analysis(Base, TimestampMixin):
     __tablename__ = "analyses"
-    __table_args__ = (
-        UniqueConstraint(
-            "visit_id", "action", "hand", name="uq_analysis_visit_action_hand"
-        ),
-    )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     visit_id: Mapped[uuid.UUID] = mapped_column(
@@ -28,6 +23,7 @@ class Analysis(Base, TimestampMixin):
     video_path: Mapped[str] = mapped_column(String(1024), nullable=False)
     action: Mapped[str] = mapped_column(String(50), nullable=False)
     hand: Mapped[str] = mapped_column(String(10), nullable=False)
+    number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     keep_video: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False
     )

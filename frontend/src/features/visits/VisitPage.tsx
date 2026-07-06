@@ -1,91 +1,69 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ApiError } from '@/shared/api/client'
-import {
-  useCreateVisit,
-  useDeleteVisit,
-  useUpdateVisit,
-  useVisit,
-} from '@/features/visits/api'
+import { useCreateVisit, useDeleteVisit, useVisit } from '@/features/visits/api'
 import {
   useCreateAnalysis,
+  useCreateAnalysisForVisit,
   useAnalysis,
   useVisitAnalyses,
 } from '@/features/analyses/api'
+import type { CreateAnalysisInput } from '@/features/analyses/api'
 import { ConfirmButton } from '@/shared/components/ConfirmButton'
 import { Button } from '@/shared/components/ui/Button'
-import { TextArea } from '@/shared/components/ui/TextArea'
 import { formatDate, formatDateTime } from '@/shared/format'
 import type { Analysis, KinematicsRow, Visit } from '@/types/models'
 
 export function VisitPage() {
   const { patientId, visitId } = useParams()
   if (!patientId) return <p>Missing patient id.</p>
-  if (!visitId) {
-    return <NewAssessment patientId={patientId} />
-  }
+  if (!visitId) return <NewAssessment patientId={patientId} />
   return <VisitLoader patientId={patientId} visitId={visitId} />
 }
 
+// New (draft) assessment: no visit row yet. The first upload creates the
+// visit, then the analysis, then swaps the URL to the real visit.
 function NewAssessment({ patientId }: { patientId: string }) {
   const navigate = useNavigate()
   const createVisit = useCreateVisit(patientId)
-  const [notes, setNotes] = useState('')
-
+  const createAnalysis = useCreateAnalysisForVisit(patientId)
   const today = new Date().toISOString().slice(0, 10)
 
-  const handleSave = () => {
-    const trimmed = notes.trim()
-    if (trimmed.length === 0) return
+  const pending = createVisit.isPending || createAnalysis.isPending
+  const error =
+    createAnalysis.error instanceof ApiError
+      ? createAnalysis.error.message
+      : createVisit.isError || createAnalysis.isError
+        ? 'Upload failed. Try again.'
+        : null
+
+  const handleSubmit = (data: CreateAnalysisInput) => {
     createVisit.mutate(
-      { date: today, notes: trimmed },
+      { date: today, notes: '' },
       {
         onSuccess: (visit) =>
-          navigate(`/patients/${patientId}/visits/${visit.id}`, {
-            replace: true,
-          }),
+          createAnalysis.mutate(
+            { visitId: visit.id, data },
+            {
+              onSuccess: () =>
+                navigate(`/patients/${patientId}/visits/${visit.id}`, {
+                  replace: true,
+                }),
+            },
+          ),
       },
     )
   }
 
   return (
     <div className="space-y-4">
-      <p>
-        <Link
-          to={`/patients/${patientId}`}
-          className="text-sm text-blue-700 hover:underline"
-        >
-          ← Back to patient
-        </Link>
-      </p>
-
+      <BackLink patientId={patientId} />
       <h1 className="text-2xl font-bold text-gray-900">
         New Arm Movement Assessment
       </h1>
       <p className="text-sm text-gray-500">{formatDate(today)}</p>
 
-      <h2 className="text-sm font-semibold text-gray-700">SOAP note</h2>
-      <TextArea
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        rows={16}
-        className="w-full"
-        placeholder="S: subjective&#10;O: objective&#10;A: assessment&#10;P: plan"
-      />
-      <div className="flex items-center gap-2">
-        <Button
-          onClick={handleSave}
-          disabled={createVisit.isPending || notes.trim().length === 0}
-        >
-          {createVisit.isPending ? 'Saving…' : 'Save assessment'}
-        </Button>
-        <span className="text-sm text-gray-500">
-          Save the assessment to begin uploading videos for analysis.
-        </span>
-        {createVisit.isError && (
-          <span className="text-sm text-red-600">Save failed</span>
-        )}
-      </div>
+      <UploadForm onSubmit={handleSubmit} pending={pending} error={error} />
     </div>
   )
 }
@@ -98,7 +76,6 @@ function VisitLoader({
   visitId: string
 }) {
   const visitQuery = useVisit(patientId, visitId)
-
   if (visitQuery.isLoading) return <p className="text-gray-500">Loading…</p>
   if (visitQuery.isError || !visitQuery.data) {
     return <p className="text-red-600">Could not load visit.</p>
@@ -106,39 +83,13 @@ function VisitLoader({
   return <VisitEditor patientId={patientId} visit={visitQuery.data} />
 }
 
-function VisitEditor({
-  patientId,
-  visit,
-}: {
-  patientId: string
-  visit: Visit
-}) {
+function VisitEditor({ patientId, visit }: { patientId: string; visit: Visit }) {
   const navigate = useNavigate()
-  const updateVisit = useUpdateVisit(patientId, visit.id)
   const deleteVisit = useDeleteVisit(patientId)
-
-  const [notes, setNotes] = useState(visit.notes)
-
-  const handleSave = () => {
-    updateVisit.mutate({ notes })
-  }
-
-  const handleDelete = () => {
-    deleteVisit.mutate(visit.id, {
-      onSuccess: () => navigate(`/patients/${patientId}`),
-    })
-  }
 
   return (
     <div className="space-y-4">
-      <p>
-        <Link
-          to={`/patients/${patientId}`}
-          className="text-sm text-blue-700 hover:underline"
-        >
-          ← Back to patient
-        </Link>
-      </p>
+      <BackLink patientId={patientId} />
 
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">
@@ -147,40 +98,36 @@ function VisitEditor({
         <ConfirmButton
           label="Delete visit"
           confirmLabel="Delete visit"
-          onConfirm={handleDelete}
+          onConfirm={() =>
+            deleteVisit.mutate(visit.id, {
+              onSuccess: () => navigate(`/patients/${patientId}`),
+            })
+          }
           pending={deleteVisit.isPending}
           pendingLabel="Deleting…"
         />
       </div>
 
       <p className="text-xs text-gray-500">
-        Created {formatDateTime(visit.created_at)} · Last updated{' '}
-        {formatDateTime(visit.updated_at)}
+        Created {formatDateTime(visit.created_at)}
       </p>
-
-      <h2 className="text-sm font-semibold text-gray-700">SOAP note</h2>
-      <TextArea
-        value={notes}
-        onChange={(e) => setNotes(e.target.value)}
-        rows={16}
-        className="w-full"
-        placeholder="S: subjective&#10;O: objective&#10;A: assessment&#10;P: plan"
-      />
-      <div className="flex items-center gap-2">
-        <Button onClick={handleSave} disabled={updateVisit.isPending}>
-          {updateVisit.isPending ? 'Saving…' : 'Save note'}
-        </Button>
-        {updateVisit.isSuccess && !updateVisit.isPending && (
-          <span className="text-sm text-green-600">Saved</span>
-        )}
-        {updateVisit.isError && (
-          <span className="text-sm text-red-600">Save failed</span>
-        )}
-      </div>
 
       <hr className="border-gray-200" />
       <AnalysisSection patientId={patientId} visitId={visit.id} />
     </div>
+  )
+}
+
+function BackLink({ patientId }: { patientId: string }) {
+  return (
+    <p>
+      <Link
+        to={`/patients/${patientId}`}
+        className="text-sm text-blue-700 hover:underline"
+      >
+        ← Back to patient
+      </Link>
+    </p>
   )
 }
 
@@ -208,7 +155,19 @@ function AnalysisSection({
   visitId: string
 }) {
   const analysesQuery = useVisitAnalyses(patientId, visitId)
+  const createAnalysis = useCreateAnalysis(patientId, visitId)
   const analyses = analysesQuery.data ?? []
+
+  const error =
+    createAnalysis.error instanceof ApiError
+      ? createAnalysis.error.message
+      : createAnalysis.isError
+        ? 'Upload failed. Try again.'
+        : null
+
+  const handleSubmit = (data: CreateAnalysisInput) => {
+    createAnalysis.mutate(data)
+  }
 
   return (
     <div className="space-y-4">
@@ -216,7 +175,12 @@ function AnalysisSection({
         Arm Movement Analysis
       </h2>
 
-      <UploadForm patientId={patientId} visitId={visitId} />
+      <UploadForm
+        onSubmit={handleSubmit}
+        pending={createAnalysis.isPending}
+        error={error}
+        resetKey={analyses.length}
+      />
 
       {analyses.length === 0 ? (
         <p className="text-sm text-gray-500">
@@ -240,31 +204,33 @@ function AnalysisSection({
 }
 
 function UploadForm({
-  patientId,
-  visitId,
+  onSubmit,
+  pending,
+  error,
+  resetKey,
 }: {
-  patientId: string
-  visitId: string
+  onSubmit: (data: CreateAnalysisInput) => void
+  pending: boolean
+  error: string | null
+  resetKey?: number
 }) {
-  const createAnalysis = useCreateAnalysis(patientId, visitId)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [video, setVideo] = useState<File | null>(null)
   const [action, setAction] = useState('drink')
   const [hand, setHand] = useState('left')
   const [keepVideo, setKeepVideo] = useState(false)
+  const [lastResetKey, setLastResetKey] = useState(resetKey)
+
+  // Clear the file when a new analysis lands (resetKey changes).
+  if (resetKey !== lastResetKey) {
+    setLastResetKey(resetKey)
+    setVideo(null)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
 
   const handleRun = () => {
     if (!video) return
-    createAnalysis.mutate(
-      { video, action, hand, keepVideo },
-      {
-        onSuccess: () => {
-          // Clear the form so another video can be uploaded.
-          setVideo(null)
-          if (fileInputRef.current) fileInputRef.current.value = ''
-        },
-      },
-    )
+    onSubmit({ video, action, hand, keepVideo })
   }
 
   return (
@@ -331,17 +297,11 @@ function UploadForm({
           <span className="text-gray-700">Keep video after processing</span>
         </label>
 
-        <Button onClick={handleRun} disabled={!video || createAnalysis.isPending}>
-          {createAnalysis.isPending ? 'Uploading…' : 'Run Analysis'}
+        <Button onClick={handleRun} disabled={!video || pending}>
+          {pending ? 'Uploading…' : 'Run Analysis'}
         </Button>
       </div>
-      {createAnalysis.isError && (
-        <p className="text-sm text-red-600">
-          {createAnalysis.error instanceof ApiError
-            ? createAnalysis.error.message
-            : 'Upload failed. Try again.'}
-        </p>
-      )}
+      {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   )
 }
@@ -364,7 +324,7 @@ function AnalysisCard({
     <div className="rounded-lg border border-gray-200 p-4">
       <div className="mb-2 flex items-baseline justify-between">
         <span className="font-medium text-gray-900">
-          {actionLabel(analysis.action)} · {analysis.hand}
+          {actionLabel(analysis.action)} · {analysis.hand} · #{analysis.number}
         </span>
         <span className="text-xs text-gray-500">
           {formatDateTime(analysis.created_at)}
@@ -403,12 +363,12 @@ function AnalysisBody({ analysis }: { analysis: Analysis }) {
     </div>
   )
 }
+
 function KinematicsHead({ rows }: { rows: KinematicsRow[] }) {
   const head = rows.slice(0, 5)
   if (head.length === 0) {
     return <p className="text-sm text-gray-500">No kinematics data.</p>
   }
-  // All columns, derived from the data so it tracks the pipeline output.
   const columns = Object.keys(head[0]) as (keyof KinematicsRow)[]
   return (
     <div className="overflow-x-auto">
