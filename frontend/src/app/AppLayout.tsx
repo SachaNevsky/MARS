@@ -33,22 +33,12 @@ export function AppLayout() {
     <div className="flex h-screen bg-gray-50">
       {/* Sidebar */}
       <aside className="flex w-60 flex-col border-r border-gray-200 bg-white">
-        {/* Logo + notification */}
-        <div className="flex items-center justify-between px-4 py-4">
+        {/* Logo */}
+        <div className="px-4 py-4">
           <Link to="/" className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-md bg-blue-600" aria-hidden />
             <span className="text-lg font-bold text-gray-900">MARS</span>
           </Link>
-          <button
-            className="rounded-full p-2 text-gray-500 hover:bg-gray-100"
-            aria-label="Notifications"
-            title="Notifications (coming soon)"
-          >
-            <span
-              className="block h-4 w-4 rounded-full border-2 border-gray-400"
-              aria-hidden
-            />
-          </button>
         </div>
 
         {/* Nav */}
