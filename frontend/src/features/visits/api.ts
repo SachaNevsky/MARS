@@ -44,29 +44,6 @@ export function useCreateVisit(patientId: string) {
   })
 }
 
-export interface VisitUpdateInput {
-  date?: string
-  notes?: string
-}
-
-export function useUpdateVisit(patientId: string, visitId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (data: VisitUpdateInput) =>
-      apiRequest<Visit>(`/patients/${patientId}/visits/${visitId}`, {
-        method: 'PATCH',
-        body: data,
-      }),
-    onSuccess: (updated) => {
-      // Update both the detail cache and the list cache.
-      queryClient.setQueryData(visitKeys.detail(patientId, visitId), updated)
-      queryClient.invalidateQueries({
-        queryKey: visitKeys.forPatient(patientId),
-      })
-    },
-  })
-}
-
 export function useDeleteVisit(patientId: string) {
   const queryClient = useQueryClient()
   return useMutation({
