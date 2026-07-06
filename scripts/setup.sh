@@ -32,6 +32,39 @@ if [[ "$missing" -eq 1 ]]; then
 fi
 
 # ============================================================
+# 1.5 Verify Git LFS + the pipeline checkpoint
+# ============================================================
+step "Checking Git LFS (pipeline model checkpoint)"
+CHECKPOINT="pipeline/functions/pose_3d_req/checkpoint/27_243_45.2.bin"
+
+if ! git lfs version >/dev/null 2>&1; then
+  fail "Git LFS is not installed. The pipeline model checkpoint needs it."
+  install_hint git-lfs
+  exit 1
+fi
+
+# A pointer file is tiny (~130 bytes); the real checkpoint is ~170MB.
+# If the file is small, LFS content wasn't pulled.
+if [[ -f "$CHECKPOINT" ]]; then
+  size=$(wc -c < "$CHECKPOINT")
+  if [[ "$size" -lt 100000 ]]; then
+    warn "Checkpoint looks like an LFS pointer, not the real file. Pulling..."
+    git lfs install
+    git lfs pull
+    size=$(wc -c < "$CHECKPOINT")
+    if [[ "$size" -lt 100000 ]]; then
+      fail "git lfs pull did not fetch the checkpoint. Run it manually."
+      exit 1
+    fi
+    ok "Checkpoint pulled ($((size / 1024 / 1024)) MB)."
+  else
+    ok "Checkpoint present ($((size / 1024 / 1024)) MB)."
+  fi
+else
+  warn "Checkpoint not found at $CHECKPOINT. Ensure the pipeline files exist."
+fi
+
+# ============================================================
 # 2. Ensure Docker is running (starts it if possible)
 # ============================================================
 step "Ensuring Docker is running"

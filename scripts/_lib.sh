@@ -176,4 +176,22 @@ install_hint() {
     esac
     return
   fi
+
+  if [[ "$tool" == "git-lfs" ]]; then
+    case "$os" in
+      linux)
+        case "$(detect_linux_distro)" in
+          fedora) echo "      sudo dnf install git-lfs" ;;
+          debian) echo "      sudo apt install git-lfs" ;;
+          arch)   echo "      sudo pacman -S git-lfs" ;;
+          suse)   echo "      sudo zypper install git-lfs" ;;
+          *)      echo "      Install Git LFS: https://git-lfs.com/" ;;
+        esac
+        echo "      Then: git lfs install"
+        ;;
+      *)
+        echo "      Install Git LFS: https://git-lfs.com/  (then: git lfs install)" ;;
+    esac
+    return
+  fi
 }
