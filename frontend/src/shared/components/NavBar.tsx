@@ -35,7 +35,7 @@ export function NavBar() {
           <>
             <span style={{ color: '#666' }}>{user.email}</span>
             <button onClick={handleLogout} disabled={logout.isPending}>
-              {logout.isPending ? 'Signing out…' : 'Sign out'}
+              {logout.isPending ? 'Signing out...' : 'Sign out'}
             </button>
           </>
         ) : (

@@ -8,6 +8,7 @@ import { EditPatientPage } from '@/features/patients/EditPatientPage'
 import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { VisitPage } from '@/features/visits/VisitPage'
+import { RecordPage } from '@/features/visits/RecordPage'
 
 export const router = createBrowserRouter([
   // Login renders without the app shell.
@@ -34,6 +35,10 @@ export const router = createBrowserRouter([
         element: <VisitPage />,
       },
       { path: '/settings', element: <SettingsPage /> },
+      {
+        path: '/patients/:patientId/assessment/record',
+        element: <RecordPage />,
+      },
     ],
   },
 ])

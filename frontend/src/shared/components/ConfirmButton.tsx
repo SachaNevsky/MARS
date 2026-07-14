@@ -14,7 +14,7 @@ export function ConfirmButton({
   label,
   confirmLabel = 'Confirm',
   pending = false,
-  pendingLabel = 'Working…',
+  pendingLabel = 'Working...',
 }: ConfirmButtonProps) {
   const [confirming, setConfirming] = useState(false)
 

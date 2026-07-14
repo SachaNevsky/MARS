@@ -25,6 +25,41 @@ ALLOWED_HANDS = {"left", "right"}
 
 app = FastAPI(title="MARS Analysis Pipeline")
 
+def _probe(path: Path, label: str) -> None:
+    """Log basic video properties so odd inputs are easy to diagnose."""
+    probe = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-count_frames",
+            "-select_streams", "v:0",
+            "-show_entries",
+            "stream=codec_name,width,height,r_frame_rate,nb_frames,nb_read_frames,duration",
+            "-show_entries", "format=duration,size,format_name",
+            "-of", "default=noprint_wrappers=1",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    print(f"--- {label}: {path.name} ---", flush=True)
+    print(probe.stdout.strip() or probe.stderr.strip(), flush=True)
+
+def _frame_count(path: Path) -> int | None:
+    """Count actual decoded frames (reliable even with a broken timeline)."""
+    r = subprocess.run(
+        [
+            "ffprobe", "-v", "error", "-count_frames",
+            "-select_streams", "v:0",
+            "-show_entries", "stream=nb_read_frames",
+            "-of", "default=noprint_wrappers=1:nokey=1",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    try:
+        return int(r.stdout.strip())
+    except ValueError:
+        return None
 
 @app.get("/health")
 def health() -> dict[str, str]:
@@ -36,6 +71,7 @@ async def analyze(
     video: UploadFile = File(...),
     action: str = Form(...),
     hand: str = Form(...),
+    duration_ms: float | None = Form(None),
 ) -> dict:
     action = action.strip().lower()
     hand = hand.strip().lower()
@@ -57,8 +93,62 @@ async def analyze(
         video_dir.mkdir(parents=True, exist_ok=True)
         video_path = video_dir / "cam1_video.mp4"
 
-        with video_path.open("wb") as f:
+        # Save the upload as-is first, then transcode to mp4/H.264. Browsers
+        # record WebM (Chrome/Android) or MP4 (Safari); the pipeline requires
+        # cam1_video.mp4 specifically, so normalise everything here.
+        raw_path = video_dir / f"raw_upload{Path(video.filename or '').suffix}"
+        with raw_path.open("wb") as f:
             shutil.copyfileobj(video.file, f)
+
+        _probe(raw_path, "UPLOADED (pre-ffmpeg)")
+
+        # Browser recordings have a broken timeline (variable/absurd frame
+        # rates, no duration). When the client tells us the real wall-clock
+        # duration, derive the true fps from the actual frame count and force
+        # it on the input, rebuilding a correct timeline. A normally-recorded
+        # file (camera/phone upload) has a valid timeline, so leave it alone.
+        input_args: list[str] = []
+        if duration_ms and duration_ms > 0:
+            frames = _frame_count(raw_path)
+            if frames:
+                true_fps = frames / (duration_ms / 1000.0)
+                # Guard against nonsense values.
+                if 1.0 <= true_fps <= 240.0:
+                    input_args = ["-r", f"{true_fps:.4f}"]
+                    print(
+                        f"[timeline] {frames} frames / "
+                        f"{duration_ms / 1000:.2f}s -> {true_fps:.2f} fps",
+                        flush=True,
+                    )
+
+        ffmpeg = subprocess.run(
+            [
+                "ffmpeg", "-y",
+                *input_args,          # forced input fps for browser recordings
+                "-i", str(raw_path),
+                "-c:v", "libx264",
+                "-preset", "fast",
+                "-pix_fmt", "yuv420p",
+                "-fps_mode", "cfr",
+                "-an",
+                str(video_path),
+            ],
+            capture_output=True,
+            text=True,
+        )
+
+        raw_path.unlink(missing_ok=True)
+
+        if ffmpeg.returncode != 0 or not video_path.is_file():
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Could not decode the uploaded video.\n"
+                    f"{ffmpeg.stderr[-1000:]}"
+                ),
+            )
+
+        _probe(video_path, "TRANSCODED (post-ffmpeg)")
 
         result = subprocess.run(
             [

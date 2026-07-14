@@ -17,9 +17,11 @@ export function EditPatientPage() {
 function EditPatientLoader({ patientId }: { patientId: string }) {
   const patientQuery = usePatient(patientId)
 
-  if (patientQuery.isLoading) return <p className="text-gray-500">Loading…</p>
+  if (patientQuery.isLoading) {
+    return <p className="text-base text-gray-500">Loading...</p>
+  }
   if (patientQuery.isError || !patientQuery.data) {
-    return <p className="text-red-600">Could not load patient.</p>
+    return <p className="text-base text-red-600">Could not load patient.</p>
   }
   return <EditPatientForm patient={patientQuery.data} />
 }
@@ -53,26 +55,25 @@ function EditPatientForm({ patient }: { patient: Patient }) {
     )
   }
 
+  const labelClass = 'mb-1 block text-base font-medium text-gray-700 sm:text-lg'
+
   return (
     <div className="max-w-md">
       <p>
         <Link
           to={`/patients/${patient.id}`}
-          className="text-sm text-blue-700 hover:underline"
+          className="text-base text-blue-700 hover:underline sm:text-lg"
         >
           ← Back to patient
         </Link>
       </p>
-      <h1 className="mb-4 mt-2 text-2xl font-bold text-gray-900">
+      <h1 className="mb-4 mt-2 text-xl font-bold text-gray-900 sm:text-2xl">
         Edit patient
       </h1>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <div className="flex-1">
-            <label
-              htmlFor="firstName"
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
+            <label htmlFor="firstName" className={labelClass}>
               First name
             </label>
             <Input
@@ -84,10 +85,7 @@ function EditPatientForm({ patient }: { patient: Patient }) {
             />
           </div>
           <div className="flex-1">
-            <label
-              htmlFor="lastName"
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
+            <label htmlFor="lastName" className={labelClass}>
               Last name
             </label>
             <Input
@@ -100,9 +98,7 @@ function EditPatientForm({ patient }: { patient: Patient }) {
           </div>
         </div>
         <div>
-          <span className="mb-1 block text-sm font-medium text-gray-700">
-            Date of birth
-          </span>
+          <span className={labelClass}>Date of birth</span>
           <DateInput
             initialDay={initialParts.day}
             initialMonth={initialParts.month}
@@ -111,10 +107,7 @@ function EditPatientForm({ patient }: { patient: Patient }) {
           />
         </div>
         <div>
-          <label
-            htmlFor="code"
-            className="mb-1 block text-sm font-medium text-gray-700"
-          >
+          <label htmlFor="code" className={labelClass}>
             Participant code
           </label>
           <Input
@@ -126,12 +119,16 @@ function EditPatientForm({ patient }: { patient: Patient }) {
           />
         </div>
         {updatePatient.isError && (
-          <p className="text-sm text-red-600">
+          <p className="text-base text-red-600">
             Could not save changes. The participant code may already be in use.
           </p>
         )}
-        <Button type="submit" disabled={updatePatient.isPending || !dob}>
-          {updatePatient.isPending ? 'Saving…' : 'Save changes'}
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={updatePatient.isPending || !dob}
+        >
+          {updatePatient.isPending ? 'Saving...' : 'Save changes'}
         </Button>
       </form>
     </div>

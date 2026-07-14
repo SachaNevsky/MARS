@@ -31,23 +31,25 @@ export function NewPatientPage() {
     )
   }
 
+  const labelClass = 'mb-1 block text-base font-medium text-gray-700 sm:text-lg'
+
   return (
     <div className="max-w-md">
       <p>
-        <Link to="/" className="text-sm text-blue-700 hover:underline">
+        <Link
+          to="/"
+          className="text-base text-blue-700 hover:underline sm:text-lg"
+        >
           ← All patients
         </Link>
       </p>
-      <h1 className="mb-4 mt-2 text-2xl font-bold text-gray-900">
+      <h1 className="mb-4 mt-2 text-xl font-bold text-gray-900 sm:text-2xl">
         New patient
       </h1>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="flex gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <div className="flex-1">
-            <label
-              htmlFor="firstName"
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
+            <label htmlFor="firstName" className={labelClass}>
               First name
             </label>
             <Input
@@ -59,10 +61,7 @@ export function NewPatientPage() {
             />
           </div>
           <div className="flex-1">
-            <label
-              htmlFor="lastName"
-              className="mb-1 block text-sm font-medium text-gray-700"
-            >
+            <label htmlFor="lastName" className={labelClass}>
               Last name
             </label>
             <Input
@@ -75,16 +74,11 @@ export function NewPatientPage() {
           </div>
         </div>
         <div>
-          <span className="mb-1 block text-sm font-medium text-gray-700">
-            Date of birth
-          </span>
+          <span className={labelClass}>Date of birth</span>
           <DateInput onChange={setDob} />
         </div>
         <div>
-          <label
-            htmlFor="code"
-            className="mb-1 block text-sm font-medium text-gray-700"
-          >
+          <label htmlFor="code" className={labelClass}>
             Participant code
           </label>
           <Input
@@ -96,13 +90,17 @@ export function NewPatientPage() {
           />
         </div>
         {createPatient.isError && (
-          <p className="text-sm text-red-600">
+          <p className="text-base text-red-600">
             Could not create patient. The participant code may already be in
             use.
           </p>
         )}
-        <Button type="submit" disabled={createPatient.isPending || !dob}>
-          {createPatient.isPending ? 'Creating…' : 'Create patient'}
+        <Button
+          type="submit"
+          variant="secondary"
+          disabled={createPatient.isPending || !dob}
+        >
+          {createPatient.isPending ? 'Creating...' : 'Create patient'}
         </Button>
       </form>
     </div>

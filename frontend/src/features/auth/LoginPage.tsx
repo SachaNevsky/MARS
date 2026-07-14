@@ -77,7 +77,7 @@ export function LoginPage() {
             </p>
           )}
           <Button type="submit" disabled={login.isPending} className="w-full">
-            {login.isPending ? 'Signing in…' : 'Sign in'}
+            {login.isPending ? 'Signing in...' : 'Sign in'}
           </Button>
         </form>
       </div>

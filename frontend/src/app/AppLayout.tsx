@@ -1,15 +1,26 @@
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useCurrentUser, useLogout } from '@/features/auth/api'
 
-function SidebarLink({ to, label }: { to: string; label: string }) {
+function SidebarLink({
+  to,
+  label,
+  onNavigate,
+}: {
+  to: string
+  label: string
+  onNavigate: () => void
+}) {
   return (
     <NavLink
       to={to}
       end
+      onClick={onNavigate}
       className={({ isActive }) =>
-        `block rounded-md px-3 py-2 text-sm font-medium ${isActive
-          ? 'bg-blue-100 text-blue-800'
-          : 'text-gray-700 hover:bg-gray-100'
+        `block rounded-md px-3 py-3 text-base font-medium sm:text-lg ${
+          isActive
+            ? 'bg-blue-100 text-blue-800'
+            : 'text-gray-700 hover:bg-gray-100'
         }`
       }
     >
@@ -23,6 +34,10 @@ export function AppLayout() {
   const logout = useLogout()
   const navigate = useNavigate()
 
+  // Sidebar is a drawer on mobile (closed by default) and static on desktop.
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+
   const handleLogout = () => {
     logout.mutate(undefined, {
       onSuccess: () => navigate('/login', { replace: true }),
@@ -31,20 +46,42 @@ export function AppLayout() {
 
   return (
     <div className="flex h-screen bg-gray-50">
+      {/* Backdrop: only when the mobile drawer is open. */}
+      {open && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={close}
+          aria-hidden
+        />
+      )}
+
       {/* Sidebar */}
-      <aside className="flex w-60 flex-col border-r border-gray-200 bg-white">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-gray-200 bg-white transition-transform lg:static lg:translate-x-0 ${
+          open ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
         {/* Logo */}
-        <div className="px-4 py-4">
-          <Link to="/" className="flex items-center gap-2">
+        <div className="flex items-center justify-between px-4 py-4">
+          <Link to="/" onClick={close} className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-md bg-blue-600" aria-hidden />
-            <span className="text-lg font-bold text-gray-900">MARS</span>
+            <span className="text-lg font-bold text-gray-900 sm:text-xl">
+              MARS
+            </span>
           </Link>
+          <button
+            onClick={close}
+            aria-label="Close menu"
+            className="rounded-md p-2 text-gray-500 hover:bg-gray-100 lg:hidden"
+          >
+            ✕
+          </button>
         </div>
 
         {/* Nav */}
         <nav className="flex-1 space-y-1 px-3 py-2">
-          <SidebarLink to="/" label="Patients" />
-          <SidebarLink to="/settings" label="Settings" />
+          <SidebarLink to="/" label="Patients" onNavigate={close} />
+          <SidebarLink to="/settings" label="Settings" onNavigate={close} />
         </nav>
 
         {/* User */}
@@ -52,25 +89,42 @@ export function AppLayout() {
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-full bg-gray-300" aria-hidden />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-gray-900">
-                {user ? user.name : '…'}
+              <p className="truncate text-base font-medium text-gray-900">
+                {user ? user.name : '...'}
               </p>
             </div>
           </div>
           <button
             onClick={handleLogout}
             disabled={logout.isPending}
-            className="mt-2 w-full rounded-md px-3 py-1.5 text-left text-sm text-gray-600 hover:bg-gray-100"
+            className="mt-2 w-full rounded-md px-3 py-2 text-left text-base text-gray-600 hover:bg-gray-100"
           >
-            {logout.isPending ? 'Signing out…' : 'Sign out'}
+            {logout.isPending ? 'Signing out...' : 'Sign out'}
           </button>
         </div>
       </aside>
 
-      {/* Main content area - no top bar */}
-      <main className="flex-1 overflow-auto p-6">
-        <Outlet />
-      </main>
+      {/* Main column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile top bar: only place the menu button appears. */}
+        <header className="flex items-center gap-3 border-b border-gray-200 bg-white px-4 py-3 lg:hidden">
+          <button
+            onClick={() => setOpen(true)}
+            aria-label="Open menu"
+            className="rounded-md p-2 text-gray-700 hover:bg-gray-100"
+          >
+            {/* Hamburger */}
+            <span className="block h-0.5 w-6 bg-current" />
+            <span className="mt-1.5 block h-0.5 w-6 bg-current" />
+            <span className="mt-1.5 block h-0.5 w-6 bg-current" />
+          </button>
+          <span className="text-lg font-bold text-gray-900">MARS</span>
+        </header>
+
+        <main className="flex-1 overflow-auto p-4 sm:p-6">
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }

@@ -7,7 +7,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation()
 
   if (isLoading) {
-    return <p>Loading…</p>
+    return <p>Loading...</p>
   }
 
   if (isError && isUnauthorized(error)) {

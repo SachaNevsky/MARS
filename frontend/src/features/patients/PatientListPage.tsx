@@ -18,27 +18,30 @@ export function PatientListPage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold text-gray-900">Patients</h1>
+      <h1 className="mb-4 text-xl font-bold text-gray-900 sm:text-2xl">
+        Patients
+      </h1>
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      {/* Stacks on mobile; search + button side by side from sm upwards. */}
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <Input
           type="search"
-          placeholder="Search by name…"
+          placeholder="Search by name..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="min-w-50 flex-1 py-3"
+          className="w-full sm:flex-1"
         />
         <Link
           to="/patients/new"
-          className="rounded-md bg-blue-600 px-8 py-3 text-sm font-medium text-white hover:bg-blue-700"
+          className="rounded-md bg-blue-600 px-8 py-2.5 text-center text-base font-medium text-white hover:bg-blue-700 sm:text-lg"
         >
           Add new patient
         </Link>
       </div>
 
       <div className="overflow-hidden rounded-lg border border-gray-300 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="border-b border-gray-300 bg-gray-50 text-xs uppercase text-gray-500">
+        <table className="w-full text-left">
+          <thead className="border-b border-gray-300 bg-gray-50 text-xs uppercase text-gray-500 sm:text-sm">
             <tr>
               <th className="px-4 py-4">Patient Name</th>
             </tr>
@@ -46,19 +49,21 @@ export function PatientListPage() {
           <tbody className="divide-y divide-gray-300">
             {isLoading && (
               <tr>
-                <td className="px-4 py-6 text-gray-500">Loading patients…</td>
+                <td className="px-4 py-6 text-base text-gray-500">
+                  Loading patients...
+                </td>
               </tr>
             )}
             {isError && (
               <tr>
-                <td className="px-4 py-6 text-red-600">
+                <td className="px-4 py-6 text-base text-red-600">
                   Could not load patients.
                 </td>
               </tr>
             )}
             {patients && filtered.length === 0 && (
               <tr>
-                <td className="px-4 py-6 text-gray-500">
+                <td className="px-4 py-6 text-base text-gray-500">
                   No matching patients.
                 </td>
               </tr>
@@ -69,7 +74,7 @@ export function PatientListPage() {
                 onClick={() => navigate(`/patients/${patient.id}`)}
                 className="cursor-pointer hover:bg-gray-50"
               >
-                <td className="px-4 py-5 font-medium text-gray-900">
+                <td className="px-4 py-5 text-base font-medium text-gray-900 sm:text-lg">
                   {fullName(patient)}
                 </td>
               </tr>

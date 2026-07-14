@@ -55,6 +55,7 @@ async def create_analysis(
     action: str = Form(...),
     hand: str = Form(...),
     keep_video: bool = Form(False),
+    duration_ms: float | None = Form(None),
 ) -> Analysis:
     await _get_visit_or_404(patient_id, visit_id, db)
 
@@ -115,6 +116,7 @@ async def create_analysis(
             "video_path": str(video_path),
             "action": action,
             "hand": hand,
+            "duration_ms": duration_ms,
         },
     )
 

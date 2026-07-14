@@ -29,6 +29,7 @@ def run_analysis(
     video_path: str,
     action: str,
     hand: str,
+    duration_ms: float | None = None,
 ) -> None:
     """Run one analysis: call the pipeline, store results, update status."""
     with SessionLocal() as db:
@@ -52,7 +53,15 @@ def run_analysis(
                 response = httpx.post(
                     f"{settings.pipeline_url}/analyze",
                     files={"video": (video.name, f, "video/mp4")},
-                    data={"action": action, "hand": hand},
+                    data={
+                        "action": action,
+                        "hand": hand,
+                        **(
+                            {"duration_ms": str(duration_ms)}
+                            if duration_ms is not None
+                            else {}
+                        ),
+                    },
                     timeout=900.0,  # pipeline is slow on CPU
                 )
         except _RETRYABLE as exc:
