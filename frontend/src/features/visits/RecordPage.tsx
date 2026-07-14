@@ -11,12 +11,12 @@ import { KeepVideoToggle } from '@/shared/components/ui/KeepVideoToggle'
 import {
   IconBack,
   IconDelete,
-  IconGuides,
   IconRecord,
   IconRun,
   IconStop,
   IconSwitchCamera,
 } from '@/shared/components/ui/icons'
+import { InstructionsPanel } from '@/features/visits/instructions'
 
 const ACTIONS = [
   { value: 'drink', label: 'Drink' },
@@ -126,8 +126,8 @@ function Recorder({
       : createForNewVisit.error instanceof ApiError
         ? createForNewVisit.error.message
         : createVisit.isError ||
-            createForVisit.isError ||
-            createForNewVisit.isError
+          createForVisit.isError ||
+          createForNewVisit.isError
           ? 'Upload failed. Try again.'
           : null
 
@@ -156,7 +156,7 @@ function Recorder({
       streamRef.current = stream
       if (videoRef.current) {
         videoRef.current.srcObject = stream
-        await videoRef.current.play().catch(() => {})
+        await videoRef.current.play().catch(() => { })
       }
       // Populate the device list (labels only appear after permission).
       const all = await navigator.mediaDevices.enumerateDevices()
@@ -427,12 +427,10 @@ function Recorder({
                   playsInline
                   className="block max-h-[45vh] w-full object-contain sm:max-h-[55vh]"
                 />
-                {/* Placeholder guides. Note: these span the container, not the
-                    letterboxed video, so they misalign on non-16:9 cameras.
-                    Fix once we know what the guides should actually show. */}
                 {showOverlay && (
                   <div className="pointer-events-none absolute inset-0">
-                    <div className="absolute inset-[15%] rounded-lg border-2 border-dashed border-white/70" />
+                    <div className="absolute left-1/2 top-0 h-full -translate-x-1/2 border-l-2 border-dashed border-white/70" />
+                    <div className="absolute left-0 top-1/2 w-full -translate-y-1/2 border-t-2 border-dashed border-white/70" />
                   </div>
                 )}
               </>
@@ -440,23 +438,13 @@ function Recorder({
           </div>
         </div>
 
-        {/* Instructions */}
-        <aside className="rounded-lg border border-gray-200 p-4 lg:w-1/3">
-          <h2 className="mb-3 text-lg font-semibold text-gray-900 sm:text-xl">
-            Instructions
-          </h2>
-          <Button
-            variant="secondary"
-            icon={<IconGuides />}
-            onClick={() => setShowOverlay((s) => !s)}
-            disabled={!!recorded}
-          >
-            {showOverlay ? 'Hide guides' : 'Show guides'}
-          </Button>
-          <p className="mt-3 text-base text-gray-500">
-            Recording guidance for this action will appear here.
-          </p>
-        </aside>
+        <InstructionsPanel
+          action={action}
+          hand={hand}
+          showGuides={showOverlay}
+          onToggleGuides={() => setShowOverlay((s) => !s)}
+          guidesDisabled={!!recorded}
+        />
       </div>
     </div>
   )
