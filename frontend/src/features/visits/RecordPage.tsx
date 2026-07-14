@@ -8,6 +8,15 @@ import {
 } from '@/features/analyses/api'
 import { Button } from '@/shared/components/ui/Button'
 import { KeepVideoToggle } from '@/shared/components/ui/KeepVideoToggle'
+import {
+  IconBack,
+  IconDelete,
+  IconGuides,
+  IconRecord,
+  IconRun,
+  IconStop,
+  IconSwitchCamera,
+} from '@/shared/components/ui/icons'
 
 const ACTIONS = [
   { value: 'drink', label: 'Drink' },
@@ -268,9 +277,10 @@ function Recorder({
       <p>
         <Link
           to={backTo}
-          className="text-base text-blue-700 hover:underline sm:text-lg"
+          className="inline-flex items-center gap-2 text-base text-blue-700 hover:underline sm:text-lg"
         >
-          ← Back
+          <IconBack />
+          Back
         </Link>
       </p>
 
@@ -317,6 +327,7 @@ function Recorder({
           (isMobile ? (
             <Button
               variant="secondary"
+              icon={<IconSwitchCamera />}
               onClick={() =>
                 setFacingMode((m) => (m === 'user' ? 'environment' : 'user'))
               }
@@ -347,12 +358,17 @@ function Recorder({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           {!recorded ? (
             recording ? (
-              <Button variant="danger" onClick={stopRecording}>
+              <Button
+                variant="danger"
+                icon={<IconStop />}
+                onClick={stopRecording}
+              >
                 Stop recording
               </Button>
             ) : (
               <Button
                 variant="secondary"
+                icon={<IconRecord />}
                 onClick={startRecording}
                 disabled={!!camError}
               >
@@ -363,12 +379,18 @@ function Recorder({
             <>
               <Button
                 variant="secondary"
+                icon={<IconRun />}
                 onClick={useRecording}
                 disabled={pending}
               >
                 {pending ? 'Uploading…' : 'Use this recording'}
               </Button>
-              <Button variant="danger" onClick={discard} disabled={pending}>
+              <Button
+                variant="danger"
+                icon={<IconDelete />}
+                onClick={discard}
+                disabled={pending}
+              >
                 Re-record
               </Button>
             </>
@@ -425,6 +447,7 @@ function Recorder({
           </h2>
           <Button
             variant="secondary"
+            icon={<IconGuides />}
             onClick={() => setShowOverlay((s) => !s)}
             disabled={!!recorded}
           >

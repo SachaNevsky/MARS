@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { IconDelete, IconKeep } from '@/shared/components/ui/icons'
 
 interface KeepVideoToggleProps {
   value: boolean
@@ -6,7 +7,7 @@ interface KeepVideoToggleProps {
   disabled?: boolean
   /** Extra classes for the wrapper (e.g. `flex-1` to fill a row). */
   className?: string
-  /** Optional icons for each state (e.g. a check and a bin). */
+  /** Override the default state icons if needed. */
   keepIcon?: ReactNode
   discardIcon?: ReactNode
 }
@@ -21,7 +22,9 @@ export function KeepVideoToggle({
   keepIcon,
   discardIcon,
 }: KeepVideoToggleProps) {
-  const icon = value ? keepIcon : discardIcon
+  const icon = value
+    ? (keepIcon ?? <IconKeep />)
+    : (discardIcon ?? <IconDelete />)
 
   return (
     <div className={`flex flex-col gap-1 text-base sm:text-lg ${className}`}>
@@ -41,13 +44,7 @@ export function KeepVideoToggle({
         }`}
       >
         <span aria-hidden className="shrink-0">
-          {icon ?? (
-            <span
-              className={`inline-block h-3 w-3 rounded-full ${
-                value ? 'bg-white' : 'bg-gray-400'
-              }`}
-            />
-          )}
+          {icon}
         </span>
         {value ? 'Keep' : 'Discard'}
       </button>

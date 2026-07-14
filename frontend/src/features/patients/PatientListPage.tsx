@@ -2,6 +2,12 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { usePatients } from '@/features/patients/api'
 import { Input } from '@/shared/components/ui/Input'
+import {
+  IconAddPatient,
+  IconChevron,
+  IconPatient,
+  IconSearch,
+} from '@/shared/components/ui/icons'
 import { fullName } from '@/shared/format'
 
 export function PatientListPage() {
@@ -22,19 +28,24 @@ export function PatientListPage() {
         Patients
       </h1>
 
-      {/* Stacks on mobile; search + button side by side from sm upwards. */}
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Input
-          type="search"
-          placeholder="Search by name..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full sm:flex-1"
-        />
+        <div className="relative w-full sm:flex-1">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
+            <IconSearch />
+          </span>
+          <Input
+            type="search"
+            placeholder="Search by name..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-10"
+          />
+        </div>
         <Link
           to="/patients/new"
-          className="rounded-md bg-blue-600 px-8 py-2.5 text-center text-base font-medium text-white hover:bg-blue-700 sm:text-lg"
+          className="inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 px-8 py-2.5 text-base font-medium text-white hover:bg-blue-700 sm:text-lg"
         >
+          <IconAddPatient />
           Add new patient
         </Link>
       </div>
@@ -44,26 +55,27 @@ export function PatientListPage() {
           <thead className="border-b border-gray-300 bg-gray-50 text-xs uppercase text-gray-500 sm:text-sm">
             <tr>
               <th className="px-4 py-4">Patient Name</th>
+              <th className="px-4 py-4" aria-label="Open" />
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-300">
             {isLoading && (
               <tr>
-                <td className="px-4 py-6 text-base text-gray-500">
+                <td colSpan={2} className="px-4 py-6 text-base text-gray-500">
                   Loading patients...
                 </td>
               </tr>
             )}
             {isError && (
               <tr>
-                <td className="px-4 py-6 text-base text-red-600">
+                <td colSpan={2} className="px-4 py-6 text-base text-red-600">
                   Could not load patients.
                 </td>
               </tr>
             )}
             {patients && filtered.length === 0 && (
               <tr>
-                <td className="px-4 py-6 text-base text-gray-500">
+                <td colSpan={2} className="px-4 py-6 text-base text-gray-500">
                   No matching patients.
                 </td>
               </tr>
@@ -72,10 +84,20 @@ export function PatientListPage() {
               <tr
                 key={patient.id}
                 onClick={() => navigate(`/patients/${patient.id}`)}
-                className="cursor-pointer hover:bg-gray-50"
+                className="group cursor-pointer hover:bg-gray-50"
               >
-                <td className="px-4 py-5 text-base font-medium text-gray-900 sm:text-lg">
-                  {fullName(patient)}
+                <td className="px-4 py-5">
+                  <span className="flex items-center gap-3 text-base font-medium text-gray-900 sm:text-lg">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600">
+                      <IconPatient />
+                    </span>
+                    {fullName(patient)}
+                  </span>
+                </td>
+                <td className="px-4 py-5 text-right text-gray-400 group-hover:text-gray-600">
+                  <span className="inline-flex">
+                    <IconChevron />
+                  </span>
                 </td>
               </tr>
             ))}

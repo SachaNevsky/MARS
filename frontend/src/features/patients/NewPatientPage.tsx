@@ -5,6 +5,7 @@ import { useCreatePatient } from '@/features/patients/api'
 import { Button } from '@/shared/components/ui/Button'
 import { DateInput } from '@/shared/components/ui/DateInput'
 import { Input } from '@/shared/components/ui/Input'
+import { IconAddPatient, IconBack } from '@/shared/components/ui/icons'
 
 export function NewPatientPage() {
   const navigate = useNavigate()
@@ -38,9 +39,10 @@ export function NewPatientPage() {
       <p>
         <Link
           to="/"
-          className="text-base text-blue-700 hover:underline sm:text-lg"
+          className="inline-flex items-center gap-2 text-base text-blue-700 hover:underline sm:text-lg"
         >
-          ← All patients
+          <IconBack />
+          All patients
         </Link>
       </p>
       <h1 className="mb-4 mt-2 text-xl font-bold text-gray-900 sm:text-2xl">
@@ -98,6 +100,7 @@ export function NewPatientPage() {
         <Button
           type="submit"
           variant="secondary"
+          icon={<IconAddPatient />}
           disabled={createPatient.isPending || !dob}
         >
           {createPatient.isPending ? 'Creating...' : 'Create patient'}

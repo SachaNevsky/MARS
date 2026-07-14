@@ -2,6 +2,13 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { usePatient } from '@/features/patients/api'
 import { useVisits } from '@/features/visits/api'
 import { Button } from '@/shared/components/ui/Button'
+import {
+  IconAssessment,
+  IconBack,
+  IconChevron,
+  IconEdit,
+  IconPatient,
+} from '@/shared/components/ui/icons'
 import { calculateAge, formatDate, fullName } from '@/shared/format'
 import type { Patient } from '@/types/models'
 
@@ -35,18 +42,18 @@ function PatientDetailView({ patient }: { patient: Patient }) {
       <p>
         <Link
           to="/"
-          className="text-base text-blue-700 hover:underline sm:text-lg"
+          className="inline-flex items-center gap-2 text-base text-blue-700 hover:underline sm:text-lg"
         >
-          ← All patients
+          <IconBack />
+          All patients
         </Link>
       </p>
 
       {/* Patient information */}
       <div className="flex items-start gap-4">
-        <div
-          className="h-12 w-12 shrink-0 rounded-full bg-gray-300 sm:h-14 sm:w-14"
-          aria-hidden
-        />
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600 sm:h-14 sm:w-14">
+          <IconPatient size={24} />
+        </div>
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
             {fullName(patient)}
@@ -56,7 +63,9 @@ function PatientDetailView({ patient }: { patient: Patient }) {
             {formatDate(patient.date_of_birth)}
           </p>
           <Link to={`/patients/${patient.id}/edit`}>
-            <Button className="mt-2">Edit details</Button>
+            <Button className="mt-2" icon={<IconEdit />}>
+              Edit details
+            </Button>
           </Link>
         </div>
       </div>
@@ -75,6 +84,7 @@ function PatientDetailView({ patient }: { patient: Patient }) {
       <Button
         onClick={() => navigate(`/patients/${patient.id}/assessment/new`)}
         className="w-full py-4"
+        icon={<IconAssessment size={20} />}
       >
         Start New Arm Movement Assessment
       </Button>
@@ -99,10 +109,16 @@ function PatientDetailView({ patient }: { patient: Patient }) {
               <li key={visit.id}>
                 <Link
                   to={`/patients/${patient.id}/visits/${visit.id}`}
-                  className="block rounded-lg border border-gray-200 bg-white px-4 py-4 hover:border-blue-400 hover:bg-blue-50"
+                  className="group flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-4 hover:border-blue-400 hover:bg-blue-50"
                 >
-                  <span className="text-base font-medium text-gray-900 sm:text-lg">
+                  <span className="flex items-center gap-3 text-base font-medium text-gray-900 sm:text-lg">
+                    <span className="text-gray-400 group-hover:text-blue-600">
+                      <IconAssessment />
+                    </span>
                     {formatDate(visit.date)}
+                  </span>
+                  <span className="text-gray-400 group-hover:text-blue-600">
+                    <IconChevron />
                   </span>
                 </Link>
               </li>

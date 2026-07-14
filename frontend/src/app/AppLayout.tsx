@@ -1,14 +1,22 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useCurrentUser, useLogout } from '@/features/auth/api'
+import {
+  IconPatient,
+  IconSettings,
+  IconSignOut,
+} from '@/shared/components/ui/icons'
 
 function SidebarLink({
   to,
   label,
+  icon,
   onNavigate,
 }: {
   to: string
   label: string
+  icon: ReactNode
   onNavigate: () => void
 }) {
   return (
@@ -17,13 +25,14 @@ function SidebarLink({
       end
       onClick={onNavigate}
       className={({ isActive }) =>
-        `block rounded-md px-3 py-3 text-base font-medium sm:text-lg ${
+        `flex items-center gap-3 rounded-md px-3 py-3 text-base font-medium sm:text-lg ${
           isActive
             ? 'bg-blue-100 text-blue-800'
             : 'text-gray-700 hover:bg-gray-100'
         }`
       }
     >
+      <span className="shrink-0">{icon}</span>
       {label}
     </NavLink>
   )
@@ -80,25 +89,41 @@ export function AppLayout() {
 
         {/* Nav */}
         <nav className="flex-1 space-y-1 px-3 py-2">
-          <SidebarLink to="/" label="Patients" onNavigate={close} />
-          <SidebarLink to="/settings" label="Settings" onNavigate={close} />
+          <SidebarLink
+            to="/"
+            label="Patients"
+            icon={<IconPatient />}
+            onNavigate={close}
+          />
+          <SidebarLink
+            to="/settings"
+            label="Settings"
+            icon={<IconSettings />}
+            onNavigate={close}
+          />
         </nav>
 
         {/* User */}
         <div className="border-t border-gray-200 p-3">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-full bg-gray-300" aria-hidden />
+          <div className="mb-2 flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600">
+              <IconPatient />
+            </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-base font-medium text-gray-900">
                 {user ? user.name : '...'}
               </p>
             </div>
           </div>
+          {/* Distinct but calm: outlined slate rather than a danger colour. */}
           <button
             onClick={handleLogout}
             disabled={logout.isPending}
-            className="mt-2 w-full rounded-md px-3 py-2 text-left text-base text-gray-600 hover:bg-gray-100"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-base font-medium text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
+            <span className="shrink-0">
+              <IconSignOut />
+            </span>
             {logout.isPending ? 'Signing out...' : 'Sign out'}
           </button>
         </div>
@@ -113,7 +138,6 @@ export function AppLayout() {
             aria-label="Open menu"
             className="rounded-md p-2 text-gray-700 hover:bg-gray-100"
           >
-            {/* Hamburger */}
             <span className="block h-0.5 w-6 bg-current" />
             <span className="mt-1.5 block h-0.5 w-6 bg-current" />
             <span className="mt-1.5 block h-0.5 w-6 bg-current" />

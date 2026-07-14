@@ -5,6 +5,7 @@ import { usePatient, useUpdatePatient } from '@/features/patients/api'
 import { Button } from '@/shared/components/ui/Button'
 import { DateInput } from '@/shared/components/ui/DateInput'
 import { Input } from '@/shared/components/ui/Input'
+import { IconBack, IconSave } from '@/shared/components/ui/icons'
 import { isoToDateParts } from '@/shared/format'
 import type { Patient } from '@/types/models'
 
@@ -62,9 +63,10 @@ function EditPatientForm({ patient }: { patient: Patient }) {
       <p>
         <Link
           to={`/patients/${patient.id}`}
-          className="text-base text-blue-700 hover:underline sm:text-lg"
+          className="inline-flex items-center gap-2 text-base text-blue-700 hover:underline sm:text-lg"
         >
-          ← Back to patient
+          <IconBack />
+          Back to patient
         </Link>
       </p>
       <h1 className="mb-4 mt-2 text-xl font-bold text-gray-900 sm:text-2xl">
@@ -126,6 +128,7 @@ function EditPatientForm({ patient }: { patient: Patient }) {
         <Button
           type="submit"
           variant="secondary"
+          icon={<IconSave />}
           disabled={updatePatient.isPending || !dob}
         >
           {updatePatient.isPending ? 'Saving...' : 'Save changes'}
