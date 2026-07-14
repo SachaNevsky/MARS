@@ -20,6 +20,7 @@ import {
   Upload,
   User,
   UserPlus,
+  X,
 } from 'lucide-react'
 
 // One size for every icon in the app. Buttons scale their text at `sm:`,
@@ -48,6 +49,7 @@ export const IconSettings = wrap(Settings)
 export const IconSignOut = wrap(LogOut)
 export const IconDelete = wrap(Trash2)
 export const IconKeep = wrap(Check)
+export const IconCancel = wrap(X)
 export const IconBack = wrap(ArrowLeft)
 export const IconChevron = wrap(ChevronRight)
 export const IconSearch = wrap(Search)
