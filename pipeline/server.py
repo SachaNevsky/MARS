@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import uuid
 from pathlib import Path
+import base64
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 
@@ -20,7 +21,6 @@ PIPELINE_ROOT = Path(__file__).resolve().parent
 ORCHESTRATOR = PIPELINE_ROOT / "analysis_scripts" / "run_full_pipeline.py"
 SERVER_PYTHON = PIPELINE_ROOT / ".venvs" / "server" / "bin" / "python"
 
-ALLOWED_ACTIONS = {"drink", "fugla", "shoulder_rom"}
 ALLOWED_HANDS = {"left", "right"}
 
 app = FastAPI(title="MARS Analysis Pipeline")
@@ -72,13 +72,14 @@ async def analyze(
     action: str = Form(...),
     hand: str = Form(...),
     duration_ms: float | None = Form(None),
+    return_video: bool = Form(False),
 ) -> dict:
     action = action.strip().lower()
     hand = hand.strip().lower()
-    if action not in ALLOWED_ACTIONS:
+    if not action or not action.replace("_", "").isalnum():
         raise HTTPException(
             status_code=400,
-            detail=f"action must be one of {sorted(ALLOWED_ACTIONS)}",
+            detail="action must be a non-empty alphanumeric label",
         )
     if hand not in ALLOWED_HANDS:
         raise HTTPException(
@@ -191,6 +192,11 @@ async def analyze(
             "hand": hand,
             "trial": trial,
             "kinematics": kinematics,
+            "video_base64": (
+                base64.b64encode(video_path.read_bytes()).decode()
+                if return_video
+                else None
+            ),
         }
 
     finally:

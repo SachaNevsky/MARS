@@ -10,6 +10,7 @@ from fastapi import (
     UploadFile,
     status,
 )
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -27,7 +28,21 @@ router = APIRouter(
     tags=["analyses"],
 )
 
-ALLOWED_ACTIONS = {"drink", "fugla", "shoulder_rom"}
+ALLOWED_ACTIONS = {
+    "drink_cup",
+    "reach_shelf",
+    "pick_up_cup",
+    "comb_hair",
+    "button_shirt",
+    "box_and_block",
+    "shoulder_flexion",
+    "shoulder_extension",
+    "shoulder_abduction",
+    "elbow_flexion",
+    "elbow_extension",
+    "wrist_flexion",
+    "wrist_extension",
+}
 ALLOWED_HANDS = {"left", "right"}
 
 
@@ -161,3 +176,42 @@ async def get_analysis(
             status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found"
         )
     return analysis
+
+@router.get("/{analysis_id}/video")
+async def get_analysis_video(
+    patient_id: uuid.UUID,
+    visit_id: uuid.UUID,
+    analysis_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> FileResponse:
+    """Serve the stored video, when the clinician chose to keep it."""
+    await _get_visit_or_404(patient_id, visit_id, db)
+
+    analysis = await db.scalar(
+        select(Analysis).where(
+            Analysis.id == analysis_id,
+            Analysis.visit_id == visit_id,
+        )
+    )
+    if analysis is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found"
+        )
+
+    path = Path(analysis.video_path)
+    if not analysis.keep_video or not path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No stored video for this analysis",
+        )
+    with path.open("rb") as f:
+        header = f.read(12)
+    if header.startswith(b"\x1a\x45\xdf\xa3"):
+        media_type = "video/webm"  # EBML magic
+    elif header[4:8] == b"ftyp":
+        media_type = "video/mp4"
+    else:
+        media_type = "application/octet-stream"
+
+    return FileResponse(path, media_type=media_type)

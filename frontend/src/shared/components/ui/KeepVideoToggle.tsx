@@ -5,15 +5,12 @@ interface KeepVideoToggleProps {
   value: boolean
   onChange: (value: boolean) => void
   disabled?: boolean
-  /** Extra classes for the wrapper (e.g. `flex-1` to fill a row). */
   className?: string
-  /** Override the default state icons if needed. */
   keepIcon?: ReactNode
   discardIcon?: ReactNode
+  labelClassName?: string
 }
 
-// A two-state toggle rather than a checkbox: the outcome is destructive
-// (the video is deleted), so the current state should be unmistakable.
 export function KeepVideoToggle({
   value,
   onChange,
@@ -21,6 +18,8 @@ export function KeepVideoToggle({
   className = '',
   keepIcon,
   discardIcon,
+  labelClassName
+
 }: KeepVideoToggleProps) {
   const icon = value
     ? (keepIcon ?? <IconKeep />)
@@ -28,7 +27,7 @@ export function KeepVideoToggle({
 
   return (
     <div className={`flex flex-col gap-1 text-base sm:text-lg ${className}`}>
-      <span className="font-medium text-gray-700">
+      <span className={`font-medium text-gray-700 ${labelClassName}`}>
         Keep video after processing?
       </span>
       <button
@@ -37,11 +36,10 @@ export function KeepVideoToggle({
         aria-checked={value}
         disabled={disabled}
         onClick={() => onChange(!value)}
-        className={`inline-flex w-full items-center justify-center gap-2 rounded-md border px-4 py-2.5 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-          value
-            ? 'border-green-700 bg-green-600 text-white hover:bg-green-700'
-            : 'border-gray-400 bg-white text-gray-700 hover:bg-gray-50'
-        }`}
+        className={`inline-flex w-full items-center justify-center gap-2 rounded-md border px-4 py-2.5 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${value
+          ? 'border-green-700 bg-green-600 text-white hover:bg-green-700'
+          : 'border-gray-400 bg-white text-gray-700 hover:bg-gray-50'
+          }`}
       >
         <span aria-hidden className="shrink-0">
           {icon}

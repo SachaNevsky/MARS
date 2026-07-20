@@ -56,6 +56,7 @@ export interface Analysis {
   action: string
   hand: string
   number: number
+  keep_video: boolean
   status: AnalysisStatus
   error_message: string | null
   created_at: string

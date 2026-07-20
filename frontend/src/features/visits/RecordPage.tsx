@@ -6,23 +6,24 @@ import {
   useCreateAnalysis,
   useCreateAnalysisForVisit,
 } from '@/features/analyses/api'
+import {
+  DEFAULT_ACTION,
+  FUNCTIONAL_ACTIONS,
+  ROM_ACTIONS,
+} from '@/features/visits/actions'
+import { InstructionsPanel } from '@/features/visits/instructions'
 import { Button } from '@/shared/components/ui/Button'
 import { KeepVideoToggle } from '@/shared/components/ui/KeepVideoToggle'
 import {
   IconBack,
-  IconDelete,
   IconRecord,
+  IconRedo,
   IconRun,
   IconStop,
   IconSwitchCamera,
+  IconUpload,
 } from '@/shared/components/ui/icons'
-import { InstructionsPanel } from '@/features/visits/instructions'
 
-const ACTIONS = [
-  { value: 'drink', label: 'Drink' },
-  { value: 'fugla', label: 'Fugla' },
-  { value: 'shoulder_rom', label: 'Shoulder ROM' },
-]
 const HANDS = [
   { value: 'left', label: 'Left' },
   { value: 'right', label: 'Right' },
@@ -65,6 +66,8 @@ async function setWebmDuration(blob: Blob, durationMs: number): Promise<Blob> {
   return blob
 }
 
+type Source = 'recording' | 'upload'
+
 export function RecordPage() {
   const { patientId } = useParams()
   const [params] = useSearchParams()
@@ -83,7 +86,7 @@ function Recorder({
   const navigate = useNavigate()
 
   // Form state
-  const [action, setAction] = useState('drink')
+  const [action, setAction] = useState(DEFAULT_ACTION)
   const [hand, setHand] = useState('left')
   const [keepVideo, setKeepVideo] = useState(false)
   const [showOverlay, setShowOverlay] = useState(false)
@@ -109,6 +112,20 @@ function Recorder({
   const [recorded, setRecorded] = useState<Blob | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [camError, setCamError] = useState<string | null>(null)
+
+  // Uploaded file (an alternative to recording).
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [uploaded, setUploaded] = useState<File | null>(null)
+
+  // Which source the single Run button will submit. Recording wins by
+  // default; the choice only appears when both exist.
+  const [source, setSource] = useState<Source>('recording')
+  const activeSource: Source = recorded
+    ? uploaded
+      ? source
+      : 'recording'
+    : 'upload'
+  const canRun = recorded !== null || uploaded !== null
 
   // Upload hooks: existing visit vs new (draft) visit.
   const createVisit = useCreateVisit(patientId)
@@ -202,6 +219,7 @@ function Recorder({
         setRecorded(raw)
         setPreviewUrl(URL.createObjectURL(raw))
       }
+      setSource('recording')
     }
     recorderRef.current = rec
     recordStartRef.current = performance.now()
@@ -223,18 +241,13 @@ function Recorder({
   }
 
   // --- Submit ---
-  const useRecording = () => {
-    if (!recorded) return
-    const ext = recorded.type.includes('mp4') ? 'mp4' : 'webm'
-    const file = new File([recorded], `recording.${ext}`, {
-      type: recorded.type,
-    })
+  const submit = (file: File, measuredMs: number | null) => {
     const data = {
       video: file,
       action,
       hand,
       keepVideo,
-      durationMs: durationMs ?? undefined,
+      durationMs: measuredMs ?? undefined,
     }
 
     if (visitId) {
@@ -264,12 +277,26 @@ function Recorder({
     )
   }
 
+  const runAnalysis = () => {
+    if (activeSource === 'recording' && recorded) {
+      const ext = recorded.type.includes('mp4') ? 'mp4' : 'webm'
+      const file = new File([recorded], `recording.${ext}`, {
+        type: recorded.type,
+      })
+      // Only recordings need a measured duration: uploaded files already
+      // carry a valid timeline.
+      submit(file, durationMs)
+      return
+    }
+    if (uploaded) submit(uploaded, null)
+  }
+
   const backTo = visitId
     ? `/patients/${patientId}/visits/${visitId}`
     : `/patients/${patientId}`
 
   const selectClass =
-    'rounded border border-gray-300 px-3 py-2.5 text-base sm:text-lg'
+    'w-full rounded border border-gray-300 px-3 py-2.5 text-base sm:text-lg'
   const labelClass = 'flex flex-col gap-1 text-base sm:text-lg'
 
   return (
@@ -285,126 +312,95 @@ function Recorder({
       </p>
 
       <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
-        Recording a new video
+        Add a video
       </h1>
 
-      {/* One row: settings, then the record controls immediately after. */}
-      <div className="flex flex-col gap-4 rounded-lg border border-gray-200 p-4 sm:flex-row sm:flex-wrap sm:items-end">
-        <label className={labelClass}>
-          <span className="font-medium text-gray-700">Action</span>
-          <select
-            value={action}
-            onChange={(e) => setAction(e.target.value)}
-            className={selectClass}
-          >
-            {ACTIONS.map((a) => (
-              <option key={a.value} value={a.value}>
-                {a.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className={labelClass}>
-          <span className="font-medium text-gray-700">Hand</span>
-          <select
-            value={hand}
-            onChange={(e) => setHand(e.target.value)}
-            className={selectClass}
-          >
-            {HANDS.map((h) => (
-              <option key={h.value} value={h.value}>
-                {h.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <KeepVideoToggle value={keepVideo} onChange={setKeepVideo} />
-
-        {/* Camera selection */}
-        {!recorded &&
-          (isMobile ? (
-            <Button
-              variant="secondary"
-              icon={<IconSwitchCamera />}
-              onClick={() =>
-                setFacingMode((m) => (m === 'user' ? 'environment' : 'user'))
-              }
-            >
-              {facingMode === 'user' ? 'Front camera' : 'Back camera'}
-            </Button>
-          ) : (
-            devices.length > 1 && (
-              <label className={labelClass}>
-                <span className="font-medium text-gray-700">Camera</span>
-                <select
-                  value={deviceId ?? ''}
-                  onChange={(e) => setDeviceId(e.target.value || null)}
-                  className={`${selectClass} max-w-60`}
-                >
-                  <option value="">Default camera</option>
-                  {devices.map((d) => (
-                    <option key={d.deviceId} value={d.deviceId}>
-                      {d.label || `Camera ${d.deviceId.slice(0, 6)}`}
+      {/* Settings (2/3) and the upload alternative (1/3). */}
+      <div className="flex flex-col gap-4 lg:flex-row">
+        <div className="rounded-lg border border-gray-200 bg-white p-4 lg:w-2/3">
+          {/* Stacked rows; from lg the label sits left of its control. */}
+          <div className="flex flex-col gap-4">
+            <label className="flex flex-col gap-1 text-base sm:text-lg lg:flex-row lg:items-center lg:gap-4">
+              <span className="font-medium text-gray-700 lg:w-56 lg:shrink-0">
+                Action
+              </span>
+              <select
+                value={action}
+                onChange={(e) => setAction(e.target.value)}
+                className={selectClass}
+              >
+                <optgroup label="Functional tasks">
+                  {FUNCTIONAL_ACTIONS.map((a) => (
+                    <option key={a.value} value={a.value}>
+                      [Func] {a.name}
                     </option>
                   ))}
-                </select>
-              </label>
-            )
-          ))}
+                </optgroup>
+                <optgroup label="Range of motion">
+                  {ROM_ACTIONS.map((a) => (
+                    <option key={a.value} value={a.value}>
+                      [RoM] {a.name}
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </label>
 
-        {/* Record controls, sitting right after the settings. */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          {!recorded ? (
-            recording ? (
-              <Button
-                variant="danger"
-                icon={<IconStop />}
-                onClick={stopRecording}
+            <label className="flex flex-col gap-1 text-base sm:text-lg lg:flex-row lg:items-center lg:gap-4">
+              <span className="font-medium text-gray-700 lg:w-56 lg:shrink-0">
+                Hand
+              </span>
+              <select
+                value={hand}
+                onChange={(e) => setHand(e.target.value)}
+                className={selectClass}
               >
-                Stop recording
-              </Button>
-            ) : (
-              <Button
-                variant="secondary"
-                icon={<IconRecord />}
-                onClick={startRecording}
-                disabled={!!camError}
-              >
-                Start recording
-              </Button>
-            )
-          ) : (
-            <>
-              <Button
-                variant="secondary"
-                icon={<IconRun />}
-                onClick={useRecording}
-                disabled={pending}
-              >
-                {pending ? 'Uploading…' : 'Use this recording'}
-              </Button>
-              <Button
-                variant="danger"
-                icon={<IconDelete />}
-                onClick={discard}
-                disabled={pending}
-              >
-                Re-record
-              </Button>
-            </>
-          )}
+                {HANDS.map((h) => (
+                  <option key={h.value} value={h.value}>
+                    {h.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <KeepVideoToggle
+              value={keepVideo}
+              onChange={setKeepVideo}
+              className="lg:flex-row lg:items-center lg:gap-4"
+              labelClassName="lg:w-56 lg:shrink-0"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 lg:w-1/3">
+          <span className="text-base font-medium text-gray-700 sm:text-lg">
+            Use an existing file
+          </span>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="video/*"
+            onChange={(e) => setUploaded(e.target.files?.[0] ?? null)}
+            className="hidden"
+          />
+          <Button
+            variant="secondary"
+            icon={<IconUpload />}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            Upload a video
+          </Button>
+          <span className="truncate text-base text-gray-500">
+            {uploaded?.name ?? 'No file selected'}
+          </span>
         </div>
       </div>
 
-      {uploadError && <p className="text-base text-red-600">{uploadError}</p>}
-      {camError && <p className="text-base text-red-600">{camError}</p>}
-
-      {/* Video + instructions */}
-      <div className="flex flex-col gap-4 lg:flex-row">
-        {/* Camera / preview. Capped to the viewport so it never needs scrolling. */}
-        <div className="lg:w-2/3">
+      {/* Video, controls, and instructions. On mobile this is a single column
+          with the instructions last; on large screens the instructions sit
+          beside the video, pinned to the first grid row. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3">
+        <div className="space-y-3 lg:col-span-2">
           <div className="relative flex justify-center overflow-hidden rounded-lg bg-black">
             {recorded && previewUrl ? (
               <video
@@ -429,6 +425,9 @@ function Recorder({
                 />
                 {showOverlay && (
                   <div className="pointer-events-none absolute inset-0">
+                    {/* Crosshair: dashed lines intersecting at the centre. The
+                        centre is correct on any aspect ratio, though the arms
+                        extend over the letterbox bars on non-16:9 cameras. */}
                     <div className="absolute left-1/2 top-0 h-full -translate-x-1/2 border-l-2 border-dashed border-white/70" />
                     <div className="absolute left-0 top-1/2 w-full -translate-y-1/2 border-t-2 border-dashed border-white/70" />
                   </div>
@@ -436,16 +435,129 @@ function Recorder({
               </>
             )}
           </div>
+
+          {/* Camera choice sits with the view it controls. */}
+          {!recorded &&
+            (isMobile ? (
+              <Button
+                variant="secondary"
+                icon={<IconSwitchCamera />}
+                onClick={() =>
+                  setFacingMode((m) => (m === 'user' ? 'environment' : 'user'))
+                }
+              >
+                {facingMode === 'user' ? 'Front camera' : 'Back camera'}
+              </Button>
+            ) : (
+              devices.length > 1 && (
+                <label className={labelClass}>
+                  <span className="font-medium text-gray-700">Camera</span>
+                  <select
+                    value={deviceId ?? ''}
+                    onChange={(e) => setDeviceId(e.target.value || null)}
+                    className={`${selectClass} sm:max-w-xs`}
+                  >
+                    <option value="">Default camera</option>
+                    {devices.map((d) => (
+                      <option key={d.deviceId} value={d.deviceId}>
+                        {d.label || `Camera ${d.deviceId.slice(0, 6)}`}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )
+            ))}
         </div>
 
-        <InstructionsPanel
-          action={action}
-          hand={hand}
-          showGuides={showOverlay}
-          onToggleGuides={() => setShowOverlay((s) => !s)}
-          guidesDisabled={!!recorded}
-        />
+        {/* Record control, full width of the video column. */}
+        <div className="lg:col-span-3">
+          {!recorded ? (
+            recording ? (
+              <Button
+                variant="danger"
+                icon={<IconStop size={22} />}
+                onClick={stopRecording}
+                className="w-full py-4"
+              >
+                Stop recording
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                icon={<IconRecord size={22} />}
+                onClick={startRecording}
+                disabled={!!camError}
+                className="w-full py-4"
+              >
+                Start recording
+              </Button>
+            )
+          ) : (
+            <Button
+              variant="danger"
+              icon={<IconRedo size={22} />}
+              onClick={discard}
+              disabled={pending}
+              className="w-full py-4"
+            >
+              Re-record
+            </Button>
+          )}
+        </div>
+
+        {/* Only ask which to use when there are genuinely two options. */}
+        {recorded && uploaded && (
+          <fieldset className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-4 sm:flex-row sm:items-center sm:gap-4 lg:col-span-2">
+            <legend className="text-base font-medium text-gray-700">
+              Analyse which video?
+            </legend>
+            {(['recording', 'upload'] as Source[]).map((option) => (
+              <label
+                key={option}
+                className="flex items-center gap-2 text-base sm:text-lg"
+              >
+                <input
+                  type="radio"
+                  name="video-source"
+                  value={option}
+                  checked={source === option}
+                  onChange={() => setSource(option)}
+                  className="h-4 w-4"
+                />
+                <span className="text-gray-700">
+                  {option === 'recording' ? 'Recording' : 'Uploaded file'}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+
+        <div className="lg:col-span-3">
+          <Button
+            variant="success"
+            icon={<IconRun size={22} />}
+            onClick={runAnalysis}
+            disabled={!canRun || pending}
+            className="w-full py-4"
+          >
+            {pending ? 'Uploading...' : 'Run analysis'}
+          </Button>
+        </div>
+
+        {/* Last in the mobile column; pinned beside the video on desktop. */}
+        <div className="order-last lg:order-none lg:col-start-3 lg:row-start-1">
+          <InstructionsPanel
+            action={action}
+            hand={hand}
+            showGuides={showOverlay}
+            onToggleGuides={() => setShowOverlay((s) => !s)}
+            guidesDisabled={!!recorded}
+          />
+        </div>
       </div>
+
+      {uploadError && <p className="text-base text-red-600">{uploadError}</p>}
+      {camError && <p className="text-base text-red-600">{camError}</p>}
     </div>
   )
 }

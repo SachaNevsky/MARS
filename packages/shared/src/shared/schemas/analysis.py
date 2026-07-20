@@ -18,6 +18,7 @@ class AnalysisRead(BaseModel):
     action: str
     hand: str
     number: int
+    keep_video: bool
     status: str
     error_message: str | None
     created_at: datetime

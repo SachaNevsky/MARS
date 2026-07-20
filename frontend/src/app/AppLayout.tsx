@@ -25,10 +25,9 @@ function SidebarLink({
       end
       onClick={onNavigate}
       className={({ isActive }) =>
-        `flex items-center gap-3 rounded-md px-3 py-3 text-base font-medium sm:text-lg ${
-          isActive
-            ? 'bg-blue-100 text-blue-800'
-            : 'text-gray-700 hover:bg-gray-100'
+        `flex items-center gap-3 rounded-md px-3 py-3 text-base font-medium sm:text-lg ${isActive
+          ? 'bg-blue-100 text-blue-800'
+          : 'text-gray-700 hover:bg-gray-100'
         }`
       }
     >
@@ -54,7 +53,7 @@ export function AppLayout() {
   }
 
   return (
-    <div className="flex h-screen bg-gray-50">
+    <div className="flex h-screen bg-stone-100">
       {/* Backdrop: only when the mobile drawer is open. */}
       {open && (
         <div
@@ -66,9 +65,8 @@ export function AppLayout() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-gray-200 bg-white transition-transform lg:static lg:translate-x-0 ${
-          open ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-gray-200 bg-white transition-transform lg:static lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         {/* Logo */}
         <div className="flex items-center justify-between px-4 py-4">
@@ -145,8 +143,10 @@ export function AppLayout() {
           <span className="text-lg font-bold text-gray-900">MARS</span>
         </header>
 
-        <main className="flex-1 overflow-auto p-4 sm:p-6">
-          <Outlet />
+        <main className="flex-1 overflow-auto bg-stone-100 p-4 sm:p-6 lg:px-10 xl:pr-64">
+          <div className="mx-auto w-full max-w-5xl">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

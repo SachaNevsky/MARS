@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-
+import base64
 import httpx
 from celery import shared_task
 from celery.utils.log import get_task_logger
@@ -56,6 +56,7 @@ def run_analysis(
                     data={
                         "action": action,
                         "hand": hand,
+                        "return_video": str(analysis.keep_video).lower(),
                         **(
                             {"duration_ms": str(duration_ms)}
                             if duration_ms is not None
@@ -92,6 +93,13 @@ def run_analysis(
         analysis.status = "complete"
         analysis.completed_at = datetime.now(timezone.utc)
         db.commit()
+        encoded = payload.get("video_base64")
+        if analysis.keep_video and encoded:
+            try:
+                video.write_bytes(base64.b64decode(encoded))
+                logger.info("Stored normalised video for %s.", analysis_id)
+            except OSError as exc:
+                logger.warning("Could not store video %s: %s", video, exc)
         if not analysis.keep_video:
             try:
                 video.unlink(missing_ok=True)

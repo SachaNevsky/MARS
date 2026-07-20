@@ -47,11 +47,11 @@ async def test_create_analysis(auth_client: AsyncClient, _mock_enqueue) -> None:
     r = await auth_client.post(
         f"/patients/{patient_id}/visits/{visit_id}/analyses",
         files=_video(),
-        data={"action": "drink", "hand": "left"},
+        data={"action": "drink_cup", "hand": "left"},
     )
     assert r.status_code == 201
     body = r.json()
-    assert body["action"] == "drink"
+    assert body["action"] == "drink_cup"
     assert body["hand"] == "left"
     assert body["number"] == 1
     assert body["status"] == "queued"
@@ -66,10 +66,10 @@ async def test_duplicate_action_hand_increments_number(
     url = f"/patients/{patient_id}/visits/{visit_id}/analyses"
 
     first = await auth_client.post(
-        url, files=_video(), data={"action": "drink", "hand": "left"}
+        url, files=_video(), data={"action": "drink_cup", "hand": "left"}
     )
     second = await auth_client.post(
-        url, files=_video(), data={"action": "drink", "hand": "left"}
+        url, files=_video(), data={"action": "drink_cup", "hand": "left"}
     )
     assert first.json()["number"] == 1
     assert second.json()["number"] == 2
@@ -80,10 +80,10 @@ async def test_number_is_per_action_hand_group(auth_client: AsyncClient) -> None
     url = f"/patients/{patient_id}/visits/{visit_id}/analyses"
 
     drink_left = await auth_client.post(
-        url, files=_video(), data={"action": "drink", "hand": "left"}
+        url, files=_video(), data={"action": "drink_cup", "hand": "left"}
     )
     drink_right = await auth_client.post(
-        url, files=_video(), data={"action": "drink", "hand": "right"}
+        url, files=_video(), data={"action": "drink_cup", "hand": "right"}
     )
     # Different hand = its own group, starts at 1.
     assert drink_left.json()["number"] == 1
@@ -105,7 +105,7 @@ async def test_invalid_hand_rejected(auth_client: AsyncClient) -> None:
     r = await auth_client.post(
         f"/patients/{patient_id}/visits/{visit_id}/analyses",
         files=_video(),
-        data={"action": "drink", "hand": "middle"},
+        data={"action": "drink_cup", "hand": "middle"},
     )
     assert r.status_code == 400
 
@@ -113,8 +113,8 @@ async def test_invalid_hand_rejected(auth_client: AsyncClient) -> None:
 async def test_list_analyses(auth_client: AsyncClient) -> None:
     patient_id, visit_id = await _patient_and_visit(auth_client)
     url = f"/patients/{patient_id}/visits/{visit_id}/analyses"
-    await auth_client.post(url, files=_video(), data={"action": "drink", "hand": "left"})
-    await auth_client.post(url, files=_video(), data={"action": "fugla", "hand": "right"})
+    await auth_client.post(url, files=_video(), data={"action": "drink_cup", "hand": "left"})
+    await auth_client.post(url, files=_video(), data={"action": "box_and_block", "hand": "right"})
 
     r = await auth_client.get(url)
     assert r.status_code == 200
@@ -126,7 +126,7 @@ async def test_get_single_analysis(auth_client: AsyncClient) -> None:
     url = f"/patients/{patient_id}/visits/{visit_id}/analyses"
     created = (
         await auth_client.post(
-            url, files=_video(), data={"action": "drink", "hand": "left"}
+            url, files=_video(), data={"action": "drink_cup", "hand": "left"}
         )
     ).json()
 

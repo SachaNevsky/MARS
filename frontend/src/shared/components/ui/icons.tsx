@@ -3,17 +3,29 @@ import type { LucideProps } from 'lucide-react'
 import {
   Activity,
   ArrowLeft,
+  ArrowUp,
+  ArrowDown,
+  Boxes,
+  Brush,
   Camera,
   Check,
   ChevronRight,
   Circle,
+  CupSoda,
+  Eye,
+  EyeOff,
   Frame,
+  Hand,
+  LibraryBig,
   LogOut,
+  MoveHorizontal,
   Pencil,
   Play,
+  RotateCcw,
   Save,
   Search,
   Settings,
+  Shirt,
   Square,
   SwitchCamera,
   Trash2,
@@ -37,6 +49,7 @@ export const IconUpload = wrap(Upload)
 export const IconCamera = wrap(Camera)
 export const IconRecord = wrap(Circle)
 export const IconStop = wrap(Square)
+export const IconRedo = wrap(RotateCcw)
 export const IconSwitchCamera = wrap(SwitchCamera)
 export const IconGuides = wrap(Frame)
 export const IconRun = wrap(Play)
@@ -53,3 +66,16 @@ export const IconCancel = wrap(X)
 export const IconBack = wrap(ArrowLeft)
 export const IconChevron = wrap(ChevronRight)
 export const IconSearch = wrap(Search)
+export const IconShowVideo = wrap(Eye)
+export const IconHideVideo = wrap(EyeOff)
+
+// Action icons.
+export const IconCup = wrap(CupSoda)
+export const IconShelf = wrap(LibraryBig)
+export const IconComb = wrap(Brush)
+export const IconShirt = wrap(Shirt)
+export const IconBoxes = wrap(Boxes)
+export const IconFlexion = wrap(ArrowUp)
+export const IconExtension = wrap(ArrowDown)
+export const IconAbduction = wrap(MoveHorizontal)
+export const IconHand = wrap(Hand)

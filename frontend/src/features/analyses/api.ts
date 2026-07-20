@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiRequest } from '@/shared/api/client'
+import { apiRequest, apiRequestBlob } from '@/shared/api/client'
 import type { Analysis } from '@/types/models'
 
 const analysisKeys = {
@@ -110,5 +110,22 @@ export function useCreateAnalysisForVisit(patientId: string) {
 				queryKey: analysisKeys.forVisit(patientId, visitId),
 			})
 		},
+	})
+}
+
+// Fetch a kept video on demand (not on page load) and cache the blob URL.
+export function useAnalysisVideo(
+	patientId: string,
+	visitId: string,
+	analysisId: string,
+	enabled: boolean,
+) {
+	return useQuery({
+		queryKey: [...analysisKeys.detail(patientId, visitId, analysisId), 'video'],
+		queryFn: () =>
+			apiRequestBlob(`${base(patientId, visitId)}/${analysisId}/video`),
+		enabled,
+		staleTime: Infinity,
+		gcTime: Infinity,
 	})
 }

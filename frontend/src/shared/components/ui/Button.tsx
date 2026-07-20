@@ -1,22 +1,17 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
-// Convention across the app:
-//   primary   -> navigation (goes somewhere)
-//   secondary -> actions (does something here)
-//   danger    -> destructive (delete, discard)
-type Variant = 'primary' | 'secondary' | 'danger'
+type Variant = 'primary' | 'secondary' | 'success' | 'danger'
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-blue-600 text-white hover:bg-blue-700',
   secondary: 'bg-purple-200 text-purple-900 hover:bg-purple-300',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
+  success: 'bg-green-600 text-white hover:bg-green-700',
+  danger: 'bg-red-500 text-white hover:bg-red-600',
 }
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
-  /** Optional icon node (e.g. a Font Awesome or lucide element). */
   icon?: ReactNode
-  /** Which side of the label the icon sits on. */
   iconPosition?: 'left' | 'right'
   children: ReactNode
 }

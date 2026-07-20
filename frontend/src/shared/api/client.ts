@@ -99,3 +99,25 @@ export async function apiRequest<TResponse>(
 
   return (await response.json()) as TResponse
 }
+
+// Fetch a binary response (e.g. a stored video) as a blob URL. Retries once
+// after a token refresh, like apiRequest does.
+export async function apiRequestBlob(path: string): Promise<string> {
+  const fetchBlob = () =>
+    fetch(`${BASE_URL}${path}`, { credentials: 'include' })
+
+  let response = await fetchBlob()
+
+  if (response.status === 401) {
+    const refreshed = await attemptRefresh()
+    if (refreshed) {
+      response = await fetchBlob()
+    }
+  }
+
+  if (!response.ok) {
+    throw new ApiError(response.status, `Request failed: ${response.status}`)
+  }
+
+  return URL.createObjectURL(await response.blob())
+}
