@@ -545,7 +545,7 @@ function Recorder({
         </div>
 
         {/* Last in the mobile column; pinned beside the video on desktop. */}
-        <div className="order-last lg:order-none lg:col-start-3 lg:row-start-1">
+        <div className="order-last lg:order-0 lg:col-start-3 lg:row-start-1">
           <InstructionsPanel
             action={action}
             hand={hand}
