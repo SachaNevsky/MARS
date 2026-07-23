@@ -10,6 +10,7 @@ import {
   Camera,
   Check,
   ChevronRight,
+  ChevronLeft,
   Circle,
   CupSoda,
   Eye,
@@ -65,6 +66,7 @@ export const IconKeep = wrap(Check)
 export const IconCancel = wrap(X)
 export const IconBack = wrap(ArrowLeft)
 export const IconChevron = wrap(ChevronRight)
+export const IconChevronLeft = wrap(ChevronLeft)
 export const IconSearch = wrap(Search)
 export const IconShowVideo = wrap(Eye)
 export const IconHideVideo = wrap(EyeOff)

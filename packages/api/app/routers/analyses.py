@@ -252,3 +252,31 @@ async def delete_analysis(
 
     if video.is_file():
         video.unlink(missing_ok=True)
+
+patient_analyses_router = APIRouter(
+    prefix="/patients/{patient_id}/analyses",
+    tags=["analyses"],
+)
+
+
+@patient_analyses_router.get("", response_model=list[AnalysisRead])
+async def list_patient_analyses(
+    patient_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> list[Analysis]:
+    """Every analysis for a patient, across all visits, for progress charts."""
+    patient = await db.get(Patient, patient_id)
+    if patient is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Patient not found"
+        )
+
+    result = await db.execute(
+        select(Analysis)
+        .join(Visit, Analysis.visit_id == Visit.id)
+        .where(Visit.patient_id == patient_id)
+        .order_by(Analysis.created_at)
+        .options(selectinload(Analysis.result))
+    )
+    return list(result.scalars().all())

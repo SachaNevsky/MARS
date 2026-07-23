@@ -11,6 +11,7 @@ import {
 } from '@/shared/components/ui/icons'
 import { calculateAge, formatDate, fullName } from '@/shared/format'
 import type { Patient } from '@/types/models'
+import { ProgressCharts } from './ProgressCharts'
 
 export function PatientDetailPage() {
   const { patientId } = useParams()
@@ -75,9 +76,7 @@ function PatientDetailView({ patient }: { patient: Patient }) {
         <h2 className="mb-2 text-base font-semibold text-gray-700 sm:text-lg">
           Results over time
         </h2>
-        <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-base text-gray-400">
-          Progress charts here.
-        </p>
+        <ProgressCharts patientId={patient.id} />
       </section>
 
       {/* Start new assessment */}

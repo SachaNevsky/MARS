@@ -144,3 +144,10 @@ export function useDeleteAnalysis(patientId: string, visitId: string) {
 		},
 	})
 }
+
+export function usePatientAnalyses(patientId: string) {
+	return useQuery({
+		queryKey: ['patients', patientId, 'analyses'] as const,
+		queryFn: () => apiRequest<Analysis[]>(`/patients/${patientId}/analyses`),
+	})
+}

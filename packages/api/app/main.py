@@ -20,7 +20,7 @@ app.include_router(auth.router)
 app.include_router(patients.router)
 app.include_router(visits.router)
 app.include_router(analyses.router)
-
+app.include_router(analyses.patient_analyses_router)
 
 @app.get("/health")
 def health() -> dict[str, str]:

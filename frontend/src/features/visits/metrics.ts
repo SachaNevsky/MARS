@@ -62,11 +62,17 @@ export function computeCompensation(values: number[]): number | null {
 
 export const METRICS: MetricDefinition[] = [
   { id: 'range', label: 'Range', compute: computeRange, unit: '°' },
-  { id: 'smoothness', label: 'Smoothness', compute: computeSmoothness },
+  {
+    id: 'smoothness',
+    label: 'Smoothness',
+    compute: computeSmoothness,
+    unit: '°',
+  },
   {
     id: 'compensation',
     label: 'Compensation',
     compute: computeCompensation,
+    unit: '°',
     optional: true,
   },
 ]
@@ -91,4 +97,16 @@ export function computeMetrics(rows: KinematicsRow[]): MetricRow[] {
     // Drop an optional metric entirely when nothing could be computed.
     return !definition.optional || row.values.some((v) => v !== null)
   })
+}
+
+/** One metric value for one measure, or null when it cannot be computed. */
+export function metricValue(
+  rows: KinematicsRow[],
+  measureKey: keyof KinematicsRow,
+  metricId: string,
+): number | null {
+  const definition = METRICS.find((m) => m.id === metricId)
+  const measure = MEASURES.find((m) => m.key === measureKey)
+  if (!definition || !measure) return null
+  return definition.compute(series(rows, measure))
 }
