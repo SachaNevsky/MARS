@@ -4,9 +4,10 @@ import { useDeleteVisit, useVisit } from '@/features/visits/api'
 import {
   useAnalysis,
   useAnalysisVideo,
+  useDeleteAnalysis,
   useVisitAnalyses,
 } from '@/features/analyses/api'
-import { actionIcon, actionLabel } from '@/features/visits/actions'
+import { actionLabel } from '@/features/visits/actions'
 import { ConfirmButton } from '@/shared/components/ConfirmButton'
 import { Button } from '@/shared/components/ui/Button'
 import {
@@ -18,6 +19,7 @@ import {
 } from '@/shared/components/ui/icons'
 import { formatDate, formatDateTime } from '@/shared/format'
 import type { Analysis, KinematicsRow, Visit } from '@/types/models'
+import { computeMetrics, MEASURES } from '@/features/visits/metrics'
 
 export function VisitPage() {
   const { patientId, visitId } = useParams()
@@ -168,7 +170,7 @@ function AddVideoCard({
         New Assessment
       </h3>
       <Button
-        variant="secondary"
+        variant="primary"
         icon={<IconCamera />}
         onClick={() =>
           navigate(
@@ -197,17 +199,26 @@ function AnalysisCard({
 }) {
   const { data } = useAnalysis(patientId, visitId, analysisId)
   const analysis = data ?? initial
+  const deleteAnalysis = useDeleteAnalysis(patientId, visitId)
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-4">
-      <div className="mb-2 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <span className="flex items-center gap-2 text-base font-medium text-gray-900 sm:text-lg">
-          <span className="text-gray-500">{actionIcon(analysis.action)}</span>
-          {actionLabel(analysis.action)} · {analysis.hand} · #{analysis.number}
-        </span>
-        <span className="text-sm text-gray-500">
-          {formatDateTime(analysis.created_at)}
-        </span>
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <span className="flex items-center gap-2 text-base font-medium text-gray-900 sm:text-lg">
+            {actionLabel(analysis.action)} · {analysis.hand} · #{analysis.number}
+          </span>
+          <p className="text-sm text-gray-500">
+            {formatDateTime(analysis.created_at)}
+          </p>
+        </div>
+        <ConfirmButton
+          label="Delete"
+          confirmLabel="Delete analysis"
+          onConfirm={() => deleteAnalysis.mutate(analysis.id)}
+          pending={deleteAnalysis.isPending}
+          pendingLabel="Deleting..."
+        />
       </div>
 
       <AnalysisBody analysis={analysis} />
@@ -293,38 +304,44 @@ function AnalysisBody({ analysis }: { analysis: Analysis }) {
   const rows = analysis.result?.kinematics_json ?? []
   return (
     <div className="space-y-2">
-      <span className="inline-block rounded bg-green-100 px-2 py-0.5 text-base font-semibold text-green-800">
+      {/* <span className="inline-block rounded bg-green-100 px-2 py-0.5 text-base font-semibold text-green-800">
         OKAY
-      </span>
-      <KinematicsHead rows={rows} />
+      </span> */}
+      <KinematicsSummary rows={rows} />
     </div>
   )
 }
 
-function KinematicsHead({ rows }: { rows: KinematicsRow[] }) {
-  const head = rows.slice(0, 5)
-  if (head.length === 0) {
+function KinematicsSummary({ rows }: { rows: KinematicsRow[] }) {
+  if (rows.length === 0) {
     return <p className="text-base text-gray-500">No kinematics data.</p>
   }
-  const columns = Object.keys(head[0]) as (keyof KinematicsRow)[]
+  const metrics = computeMetrics(rows)
+
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto pb-4">
       <table className="text-sm">
         <thead>
-          <tr className="text-left text-gray-600">
-            {columns.map((c) => (
-              <th key={c} className="whitespace-nowrap px-2 py-1 font-medium">
-                {c}
+          <tr className="text-left align-bottom text-gray-600">
+            <th className="px-2 py-1 font-medium">Metric</th>
+            {MEASURES.map((m) => (
+              // Narrow and wrapping: nine columns otherwise force a very
+              // wide table.
+              <th key={m.key} className="w-24 px-2 py-1 font-medium">
+                {m.label}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {head.map((row, i) => (
-            <tr key={i} className="border-t border-gray-100">
-              {columns.map((c) => (
-                <td key={c} className="px-2 py-1 tabular-nums">
-                  {row[c].toFixed(2)}
+          {metrics.map((metric) => (
+            <tr key={metric.id} className="border-t border-gray-100">
+              <td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
+                {metric.label}
+              </td>
+              {metric.values.map((value, i) => (
+                <td key={MEASURES[i].key} className="px-2 py-1 tabular-nums">
+                  {value === null ? '-' : `${value.toFixed(2)}${metric.unit}`}
                 </td>
               ))}
             </tr>

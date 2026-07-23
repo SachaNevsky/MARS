@@ -129,3 +129,18 @@ export function useAnalysisVideo(
 		gcTime: Infinity,
 	})
 }
+
+export function useDeleteAnalysis(patientId: string, visitId: string) {
+	const queryClient = useQueryClient()
+	return useMutation({
+		mutationFn: (analysisId: string) =>
+			apiRequest<void>(`${base(patientId, visitId)}/${analysisId}`, {
+				method: 'DELETE',
+			}),
+		onSuccess: () => {
+			queryClient.invalidateQueries({
+				queryKey: analysisKeys.forVisit(patientId, visitId),
+			})
+		},
+	})
+}

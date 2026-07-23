@@ -7,6 +7,7 @@ import {
   useCreateAnalysisForVisit,
 } from '@/features/analyses/api'
 import {
+  actionName,
   DEFAULT_ACTION,
   FUNCTIONAL_ACTIONS,
   ROM_ACTIONS,
@@ -87,9 +88,9 @@ function Recorder({
 
   // Form state
   const [action, setAction] = useState(DEFAULT_ACTION)
-  const [hand, setHand] = useState('left')
+  const [hand, setHand] = useState('right')
   const [keepVideo, setKeepVideo] = useState(false)
-  const [showOverlay, setShowOverlay] = useState(false)
+  const [showOverlay, setShowOverlay] = useState(true)
 
   // Camera state
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -160,6 +161,15 @@ function Recorder({
   const startCamera = useCallback(async () => {
     setCamError(null)
     stopStream()
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCamError(
+        window.isSecureContext
+          ? 'This browser does not support camera capture.'
+          : 'The camera needs a secure connection. Open this page over ' +
+          'HTTPS (or on localhost) and try again.',
+      )
+      return
+    }
     try {
       const constraints: MediaStreamConstraints = {
         audio: false,
@@ -425,11 +435,15 @@ function Recorder({
                 />
                 {showOverlay && (
                   <div className="pointer-events-none absolute inset-0">
-                    {/* Crosshair: dashed lines intersecting at the centre. The
-                        centre is correct on any aspect ratio, though the arms
-                        extend over the letterbox bars on non-16:9 cameras. */}
-                    <div className="absolute left-1/2 top-0 h-full -translate-x-1/2 border-l-2 border-dashed border-white/70" />
-                    <div className="absolute left-0 top-1/2 w-full -translate-y-1/2 border-t-2 border-dashed border-white/70" />
+                    {/* Framing guide: keep the patient inside the box. */}
+                    <div className="absolute inset-[10%] rounded-2xl border-2 border-dashed border-white/80" />
+
+                    {/* What is being recorded, so it is visible in frame. */}
+                    <div className="absolute inset-x-0 bottom-0 flex justify-center p-3">
+                      <span className="rounded-md bg-white/75 px-3 py-1.5 text-base font-bold text-black sm:text-lg">
+                        {hand.toUpperCase()} - {actionName(action)}
+                      </span>
+                    </div>
                   </div>
                 )}
               </>

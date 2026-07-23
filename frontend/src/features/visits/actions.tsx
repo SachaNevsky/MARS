@@ -127,3 +127,7 @@ export const FUNCTIONAL_ACTIONS = ACTIONS.filter(
   (a) => a.category === 'functional',
 )
 export const ROM_ACTIONS = ACTIONS.filter((a) => a.category === 'rom')
+
+export function actionName(value: string): string {
+  return ACTIONS.find((a) => a.value === value)?.name ?? value
+}

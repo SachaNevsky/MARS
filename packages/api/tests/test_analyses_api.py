@@ -145,3 +145,37 @@ async def test_analysis_ownership_guard(auth_client: AsyncClient) -> None:
         f"/patients/{patient_b}/visits/{visit_a}/analyses"
     )
     assert leaked.status_code == 404
+
+async def test_delete_analysis(auth_client: AsyncClient) -> None:
+    patient_id, visit_id = await _patient_and_visit(auth_client)
+    url = f"/patients/{patient_id}/visits/{visit_id}/analyses"
+    created = (
+        await auth_client.post(
+            url, files=_video(), data={"action": "drink_cup", "hand": "left"}
+        )
+    ).json()
+
+    deleted = await auth_client.delete(f"{url}/{created['id']}")
+    assert deleted.status_code == 204
+
+    assert (await auth_client.get(f"{url}/{created['id']}")).status_code == 404
+    assert len((await auth_client.get(url)).json()) == 0
+
+
+async def test_delete_analysis_keeps_numbering(auth_client: AsyncClient) -> None:
+    """Numbers are stable: deleting #1 does not renumber #2."""
+    patient_id, visit_id = await _patient_and_visit(auth_client)
+    url = f"/patients/{patient_id}/visits/{visit_id}/analyses"
+    first = (
+        await auth_client.post(
+            url, files=_video(), data={"action": "drink_cup", "hand": "left"}
+        )
+    ).json()
+    await auth_client.post(
+        url, files=_video(), data={"action": "drink_cup", "hand": "left"}
+    )
+
+    await auth_client.delete(f"{url}/{first['id']}")
+
+    remaining = (await auth_client.get(url)).json()
+    assert [a["number"] for a in remaining] == [2]

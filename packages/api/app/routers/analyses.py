@@ -215,3 +215,40 @@ async def get_analysis_video(
         media_type = "application/octet-stream"
 
     return FileResponse(path, media_type=media_type)
+
+@router.delete("/{analysis_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_analysis(
+    patient_id: uuid.UUID,
+    visit_id: uuid.UUID,
+    analysis_id: uuid.UUID,
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Delete an analysis, its result (via cascade), and any stored video."""
+    await _get_visit_or_404(patient_id, visit_id, db)
+
+    analysis = await db.scalar(
+        select(Analysis).where(
+            Analysis.id == analysis_id,
+            Analysis.visit_id == visit_id,
+        )
+    )
+    if analysis is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found"
+        )
+
+    # Numbers are never reused, so the remaining analyses keep theirs.
+    video = Path(analysis.video_path)
+    await db.delete(analysis)
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="delete",
+        entity_type="analysis",
+        entity_id=str(analysis_id),
+    )
+    await db.commit()
+
+    if video.is_file():
+        video.unlink(missing_ok=True)
