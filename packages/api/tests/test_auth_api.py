@@ -1,6 +1,8 @@
+import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shared.config import settings
 from shared.models import User
 from shared.security import hash_password
 
@@ -17,8 +19,17 @@ async def _make_user(
         role="clinician",
     )
     db.add(user)
-    await db.flush()  # assigns id within the transaction, no commit needed
+    await db.flush()
     return user
+
+
+@pytest.fixture
+def auth_off():
+    """Turn auth off for one test, overriding the autouse fixture."""
+    original = settings.auth_enabled
+    settings.auth_enabled = False
+    yield
+    settings.auth_enabled = original
 
 
 async def test_login_success_sets_cookies(
@@ -52,7 +63,7 @@ async def test_login_wrong_password_rejected(
 
 
 async def test_me_requires_auth(client: AsyncClient) -> None:
-    # No cookies sent → should be rejected.
+    # No cookies sent -> should be rejected
     response = await client.get("/auth/me")
     assert response.status_code == 401
 
@@ -62,7 +73,7 @@ async def test_me_returns_user_when_authenticated(
 ) -> None:
     await _make_user(db_session)
 
-    # Log in - the client stores the cookies and reuses them.
+    # Log in - the client stores the cookies and reuses them
     await client.post(
         "/auth/login",
         data={"username": "clinician@test.com", "password": "test-password"},
@@ -71,3 +82,37 @@ async def test_me_returns_user_when_authenticated(
     response = await client.get("/auth/me")
     assert response.status_code == 200
     assert response.json()["email"] == "clinician@test.com"
+
+
+async def test_config_reports_auth_enabled(client: AsyncClient) -> None:
+    response = await client.get("/config")
+    assert response.status_code == 200
+    assert response.json()["auth_enabled"] is True
+
+
+async def test_config_reports_auth_disabled(
+    client: AsyncClient, auth_off
+) -> None:
+    response = await client.get("/config")
+    assert response.status_code == 200
+    assert response.json()["auth_enabled"] is False
+
+
+async def test_auth_disabled_acts_as_dev_user(
+    client: AsyncClient, db_session: AsyncSession, auth_off
+) -> None:
+    """With auth off, requests succeed without any cookie."""
+    await _make_user(db_session, email=settings.dev_user_email)
+
+    response = await client.get("/auth/me")
+    assert response.status_code == 200
+    assert response.json()["email"] == settings.dev_user_email
+
+
+async def test_auth_disabled_without_dev_user_errors(
+    client: AsyncClient, auth_off
+) -> None:
+    """A clear 500 beats a confusing 401 when the dev user is missing."""
+    response = await client.get("/auth/me")
+    assert response.status_code == 500
+    assert settings.dev_user_email in response.json()["detail"]

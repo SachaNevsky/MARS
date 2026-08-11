@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     cookie_samesite: str = "lax"
 
+    # API skips authentication when `false`
+    auth_enabled: bool = True
+    dev_user_email: str = "test@test.com"
+
     # Async job infrastructure.
     redis_url: str = "redis://localhost:6379/0"
     pipeline_url: str = "http://localhost:9000"

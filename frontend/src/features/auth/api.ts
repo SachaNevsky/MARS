@@ -56,3 +56,18 @@ export function useLogout() {
 export function isUnauthorized(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401
 }
+
+export interface AppConfig {
+  auth_enabled: boolean
+}
+
+// Server-side flags the UI needs before login. Never refetched: it cannot
+// change without an API restart.
+export function useAppConfig() {
+  return useQuery({
+    queryKey: ['config'] as const,
+    queryFn: () => apiRequest<AppConfig>('/config'),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
+}

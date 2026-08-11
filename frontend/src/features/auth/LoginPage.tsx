@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { SyntheticEvent } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { useLogin } from '@/features/auth/api'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useAppConfig, useLogin } from '@/features/auth/api'
 import { Button } from '@/shared/components/ui/Button'
 import { Input } from '@/shared/components/ui/Input'
 
@@ -26,6 +26,11 @@ export function LoginPage() {
       { email, password },
       { onSuccess: () => navigate(intendedDestination, { replace: true }) },
     )
+  }
+
+  const { data: config } = useAppConfig()
+  if (config && !config.auth_enabled) {
+    return <Navigate to="/" replace />
   }
 
   return (

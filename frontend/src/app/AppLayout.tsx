@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { useCurrentUser, useLogout } from '@/features/auth/api'
+import { useAppConfig, useCurrentUser, useLogout } from '@/features/auth/api'
 import {
   IconPatient,
   IconSettings,
@@ -51,6 +51,9 @@ export function AppLayout() {
       onSuccess: () => navigate('/login', { replace: true }),
     })
   }
+
+  const { data: config } = useAppConfig()
+  const authEnabled = config?.auth_enabled !== false
 
   return (
     <div className="flex h-screen bg-stone-100">
@@ -103,27 +106,36 @@ export function AppLayout() {
 
         {/* User */}
         <div className="border-t border-gray-200 p-3">
-          <div className="mb-2 flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600">
-              <IconPatient />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-base font-medium text-gray-900">
-                {user ? user.name : '...'}
-              </p>
-            </div>
-          </div>
-          {/* Distinct but calm: outlined slate rather than a danger colour. */}
-          <button
-            onClick={handleLogout}
-            disabled={logout.isPending}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-base font-medium text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <span className="shrink-0">
-              <IconSignOut />
-            </span>
-            {logout.isPending ? 'Signing out...' : 'Sign out'}
-          </button>
+          {authEnabled ? (
+            <>
+              <div className="mb-2 flex items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-200 text-gray-600">
+                  <IconPatient />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-base font-medium text-gray-900">
+                    {user ? user.name : '...'}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={handleLogout}
+                disabled={logout.isPending}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-base font-medium text-gray-700 transition-colors hover:border-gray-400 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <span className="shrink-0">
+                  <IconSignOut />
+                </span>
+                {logout.isPending ? 'Signing out...' : 'Sign out'}
+              </button>
+            </>
+          ) : (
+            // No account is in use, so a name and a sign-out button would
+            // both be misleading.
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-base font-medium text-amber-800">
+              Authentication disabled
+            </p>
+          )}
         </div>
       </aside>
 

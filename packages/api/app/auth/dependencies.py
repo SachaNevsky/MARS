@@ -2,6 +2,7 @@ from typing import Annotated
 
 import jwt
 from fastapi import Cookie, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.cookies import ACCESS_COOKIE
@@ -19,6 +20,24 @@ async def get_current_user(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Not authenticated",
     )
+
+    # Auth disabled: act as the seeded development user, so the app behaves
+    # as though someone is logged in without anyone signing in.
+    if not settings.auth_enabled:
+        user = await db.scalar(
+            select(User).where(User.email == settings.dev_user_email)
+        )
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=(
+                    f"Auth is disabled but the development user "
+                    f"{settings.dev_user_email} does not exist. "
+                    "Run ./scripts/setup.sh to seed it."
+                ),
+            )
+        return user
+
     if mars_access is None:
         raise credentials_error
 

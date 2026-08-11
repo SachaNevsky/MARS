@@ -6,6 +6,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from shared.database import get_db
 from app.routers import analyses, auth, patients, visits
 
+from shared.config import settings
+from app.routers import config
+
+if not settings.auth_enabled:
+    print(
+        "WARNING: authentication is DISABLED. Every request acts as "
+        f"{settings.dev_user_email}. Do not use this outside development.",
+        flush=True,
+    )
+
 app = FastAPI(title="MARS API")
 
 app.add_middleware(
@@ -21,6 +31,7 @@ app.include_router(patients.router)
 app.include_router(visits.router)
 app.include_router(analyses.router)
 app.include_router(analyses.patient_analyses_router)
+app.include_router(config.router)
 
 @app.get("/health")
 def health() -> dict[str, str]:

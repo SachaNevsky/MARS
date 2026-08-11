@@ -14,6 +14,8 @@ from shared.database import get_db
 from app.main import app
 from shared.models import Base
 
+import pytest
+
 
 def _test_database_url() -> str:
     url = settings.database_url
@@ -103,3 +105,11 @@ async def auth_client(
     )
     assert response.status_code == 200, "auth_client login failed"
     return client
+
+@pytest.fixture(autouse=True)
+def _force_auth_enabled():
+    """Tests cover the real auth path, whatever the local .env says."""
+    original = settings.auth_enabled
+    settings.auth_enabled = True
+    yield
+    settings.auth_enabled = original
