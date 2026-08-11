@@ -40,8 +40,9 @@ import math
 import logging
 import argparse
 import sys
+from scipy.signal import find_peaks
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List
 
 # -------------------------------------------------------------------------
 # Make project-level imports work when script is run directly
@@ -58,8 +59,8 @@ import pandas as pd
 from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation as SciRot
 
-import matplotlib
-matplotlib.use("Agg")
+# import matplotlib
+# matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 import functions.biomech_functions as biomech
@@ -122,14 +123,115 @@ VARIABLE_NAMES = [
     "elbow flex-ext",
 
     "trunk displacement norm",
+    "trunk velocity norm",
+
+    "trunk angle horizontal",
+    "trunk angular displacement",
+    "trunk angular velocity",
+
     "elbow velocity norm",
     "wrist velocity norm",
+    "wrist acceleration norm",
+
+    "elbow angular velocity",
+    "elbow angular acceleration",
+]
+
+SUMMARY_NAMES = [
+    # Wrist
+    "wrist acc zero crossings",
+    "wrist movement units",
+
+    # Elbow movement smoothness
+    "elbow angular acc zero crossings",
+    "elbow movement units",
+
+    # Trunk linear
+    "trunk max displacement norm",
+    "trunk linear movement units",
+    "trunk linear mu threshold",
+
+    # Trunk angular
+    "trunk max angular displacement deg",
+    "trunk angular rom deg",
+    "trunk angular movement units",
+    "trunk angular mu threshold deg_s",
+
+    # Shoulder flexion
+    "shoulder flexion min deg",
+    "shoulder flexion max deg",
+    "shoulder flexion rom deg",
+
+    # Shoulder abduction
+    "shoulder abduction min deg",
+    "shoulder abduction max deg",
+    "shoulder abduction rom deg",
+
+    # Elbow flexion
+    "elbow flexion min deg",
+    "elbow flexion max deg",
+    "elbow flexion rom deg",
 ]
 
 
 # =============================================================================
 # Math helpers
 # =============================================================================
+def count_zero_crossings(signal: np.ndarray, eps: float = 0.0) -> int:
+    """
+    Count the number of times a signal crosses zero.
+
+    Exact zeros are ignored so that sequences such as:
+        +, 0, 0, -
+    count as one crossing rather than multiple crossings.
+
+    Parameters
+    ----------
+    signal : np.ndarray
+        1D signal.
+    eps : float
+        Optional deadband around zero. Values with abs(x) <= eps
+        are treated as zero.
+
+    Returns
+    -------
+    int
+        Number of zero crossings.
+    """
+    x = np.asarray(signal, dtype=float)
+
+    x = x[np.isfinite(x)]
+
+    if x.size < 2:
+        return 0
+
+    signs = np.sign(x)
+
+    if eps > 0:
+        signs[np.abs(x) <= eps] = 0
+
+    # Ignore exact/deadband zeros
+    signs = signs[signs != 0]
+
+    if signs.size < 2:
+        return 0
+
+    return int(np.sum(signs[1:] != signs[:-1]))
+
+
+def finite_min_max(signal: np.ndarray) -> tuple[float, float]:
+    """
+    Return finite minimum and maximum values from a 1D signal.
+    """
+
+    x = np.asarray(signal, dtype=float)
+    x = x[np.isfinite(x)]
+
+    if x.size == 0:
+        return np.nan, np.nan
+
+    return float(np.min(x)), float(np.max(x))
+
 
 def wrap_to_180(a):
     return (a + 180.0) % 360.0 - 180.0
@@ -419,160 +521,65 @@ def write_excel(out_dir: Path, sheets: Dict[str, pd.DataFrame], filename: str) -
 
     return out_path
 
-
-def combine_sheets_to_single(
+def write_results_json(
+    out_dir: Path,
     sheets: Dict[str, pd.DataFrame],
-    kind: str,
-    fs: float,
-) -> pd.DataFrame:
+    summary_df: pd.DataFrame,
+    filename: str,
+) -> Path:
     """
-    Flatten the per-measure DataFrames into ONE wide table:
-    timing in the first column(s), then one column per measure.
+    Write the phase-normalised series and the scalar summary metrics as a
+    single JSON object, for consumers that do not read Excel.
 
-    kind="norm": timing columns are phase_0to1 and phase_pct (0-100).
-    kind="raw":  timing columns are frame and time_s.
-
-    Only the measures in VARIABLE_NAMES are included; any extra book-keeping
-    entries (e.g. the "Lengths" sheet) are skipped.
+    {"kinematics": [ {phase_0to1, phase_pct, <measure>: value, ...}, ... ],
+     "summary":    { <metric name>: value, ... }}
     """
-    measure_cols: List[pd.Series] = []
+    out_dir = out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / filename
 
+    phase_index = None
     for var_name in VARIABLE_NAMES:
         df = sheets.get(var_name)
-        if df is None:
-            continue
+        if df is not None:
+            phase_index = df.index
+            break
 
-        multi_trial = df.shape[1] > 1
-        for col in df.columns:
-            series = df[col]
-            label = f"{var_name} [{col}]" if multi_trial else var_name
-            measure_cols.append(series.rename(label))
+    records: List[Dict[str, Any]] = []
+    if phase_index is not None:
+        for i, phase in enumerate(phase_index):
+            row: Dict[str, Any] = {
+                "phase_0to1": float(phase),
+                "phase_pct": float(phase) * 100.0,
+            }
+            for var_name in VARIABLE_NAMES:
+                df = sheets.get(var_name)
+                if df is None or df.shape[1] == 0:
+                    continue
+                multi_trial = df.shape[1] > 1
+                for col in df.columns:
+                    label = f"{var_name} [{col}]" if multi_trial else var_name
+                    value = df[col].iloc[i]
+                    row[label] = None if pd.isna(value) else float(value)
+            records.append(row)
 
-    if not measure_cols:
-        return pd.DataFrame()
+    summary: Dict[str, Any] = {}
+    if summary_df is not None and not summary_df.empty:
+        multi_seg = summary_df.shape[0] > 1
+        for seg_name, seg in summary_df.iterrows():
+            for name in SUMMARY_NAMES:
+                label = f"{name} [{seg_name}]" if multi_seg else name
+                if name not in seg.index:
+                    summary[label] = None
+                    continue
+                value = seg[name]
+                if value is None or pd.isna(value):
+                    summary[label] = None
+                else:
+                    summary[label] = float(value)
 
-    combined = pd.concat(measure_cols, axis=1)
-    combined = combined.sort_index()
-
-    timing = combined.index.to_numpy(dtype=float)
-
-    if kind == "norm":
-        combined.insert(0, "phase_pct", timing * 100.0)
-        combined.insert(0, "phase_0to1", timing)
-    else:  # raw
-        combined.insert(0, "time_s", timing / float(fs))
-        combined.insert(0, "frame", timing.astype(int))
-
-    return combined.reset_index(drop=True)
-
-
-def write_single_sheet(
-    out_dir: Path,
-    df: pd.DataFrame,
-    filename: str,
-    sheet_name: str = "kinematics",
-) -> Path:
-    out_dir = out_dir.resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    out_path = out_dir / filename
-    safe_name = excel_safe_sheet_name(sheet_name)
-
-    with pd.ExcelWriter(out_path, engine="openpyxl") as writer:
-        df.to_excel(writer, sheet_name=safe_name, index=False)
-
-    return out_path
-
-
-def write_results_json(out_dir: Path, df: pd.DataFrame, filename: str) -> Path:
-    """
-    Save the exact contents of the flattened results table as JSON
-    (a list of row records, one object per row). NaNs become null.
-    """
-    out_dir = out_dir.resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    out_path = out_dir / filename
-    df.to_json(out_path, orient="records", indent=2)
-
-    return out_path
-
-
-def write_excel_with_graphs(
-    out_dir: Path,
-    df: pd.DataFrame,
-    filename: str,
-    x_col: str = "phase_0to1",
-    measures: Optional[List[str]] = None,
-    sheet_name: str = "kinematics",
-) -> Path:
-    """
-    Write df to a single data sheet, then add a 'graphs' sheet containing one
-    scatter plot per measure (x = x_col, y = measure), laid out in a 3-wide grid.
-
-    Each plot's y-data points at the measure column (header cell supplies the
-    series/title text), and x-data points at x_col. If x_col is absent or the
-    table is empty, only the data sheet is written.
-    """
-    from openpyxl.chart import ScatterChart, Reference, Series
-    from openpyxl.utils import get_column_letter
-
-    if measures is None:
-        measures = list(VARIABLE_NAMES)
-
-    out_dir = out_dir.resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
-
-    out_path = out_dir / filename
-    data_sheet = excel_safe_sheet_name(sheet_name)
-
-    with pd.ExcelWriter(out_path, engine="openpyxl") as writer:
-        df.to_excel(writer, sheet_name=data_sheet, index=False)
-
-        n_rows = len(df)
-        if x_col not in df.columns or n_rows == 0:
-            return out_path
-
-        wb = writer.book
-        ws_data = writer.sheets[data_sheet]
-        ws_graphs = wb.create_sheet("graphs")
-
-        x_idx = df.columns.get_loc(x_col) + 1
-        present = [m for m in measures if m in df.columns]
-
-        grid_cols = 3
-        for i, measure in enumerate(present):
-            y_idx = df.columns.get_loc(measure) + 1
-
-            chart = ScatterChart()
-            chart.title = measure
-            # chart.style = 13
-            # chart.scatterStyle = "marker"
-            # chart.x_axis.title = x_col
-            # chart.y_axis.title = measure
-            chart.x_axis.delete = False
-            chart.y_axis.delete = False
-            # keep x-axis tick labels at the bottom even when y has negative values
-            chart.x_axis.tickLblPos = "low"
-            # default grid: keep the horizontal (y) gridlines, drop the vertical ones
-            chart.x_axis.majorGridlines = None
-            chart.y_axis.majorGridlines = None
-            chart.legend = None
-            chart.height = 7.0
-            chart.width = 11
-
-            x_ref = Reference(ws_data, min_col=x_idx, min_row=2, max_row=1 + n_rows)
-            # include the header row so the column label becomes the series title
-            y_ref = Reference(ws_data, min_col=y_idx, min_row=1, max_row=1 + n_rows)
-
-            # no custom marker/line styling -> Excel's default scatter markers and color
-            series = Series(y_ref, x_ref, title_from_data=True)
-            chart.series.append(series)
-
-            row = i // grid_cols
-            col = i % grid_cols
-            anchor = f"{get_column_letter(col * 8 + 1)}{row * 15 + 1}"
-            ws_graphs.add_chart(chart, anchor)
+    with out_path.open("w") as f:
+        json.dump({"kinematics": records, "summary": summary}, f, indent=2)
 
     return out_path
 
@@ -738,17 +745,12 @@ def robust_median_point(P: np.ndarray) -> np.ndarray:
 
     return out
 
-
-# Optional explicit override, set from the --task_hand CLI arg. When set
-# ("left"/"right"), it takes precedence over name-based inference. This is
-# how the upload flow specifies the assessed arm, since job folders don't
-# carry the _l_/_r_ convention.
 TASK_HAND_OVERRIDE: str | None = None
-
 
 def infer_trial_hand(trial_name: str) -> str | None:
     if TASK_HAND_OVERRIDE in ("left", "right"):
         return TASK_HAND_OVERRIDE
+
     tn = trial_name.lower()
 
     if "_l_" in tn:
@@ -800,6 +802,25 @@ def build_raw_sheets(
         sheets[var_name] = df
 
     return sheets
+
+
+def build_summary_sheet(
+    per_trial_summary: List[List[float]],
+    trial_names: List[str],
+) -> pd.DataFrame:
+    """
+    Build one row of scalar summary metrics per trial/segment.
+    """
+
+    df = pd.DataFrame(
+        per_trial_summary,
+        index=trial_names,
+        columns=SUMMARY_NAMES,
+    )
+
+    df.index.name = "segment"
+
+    return df
 
 
 def resample_to_phase(
@@ -908,6 +929,218 @@ def resample_to_phase(
 # =============================================================================
 # Kinematics core
 # =============================================================================
+def detect_movement_units(
+    signal: np.ndarray,
+    fs: float,
+    amplitude_threshold: float,
+    min_peak_interval_s: float = 0.150,
+) -> dict:
+    """
+    Detect movement units from a velocity/speed profile.
+
+    A candidate movement unit is defined as:
+        local minimum -> next local maximum
+
+    The difference between the minimum and maximum must exceed
+    `amplitude_threshold`.
+
+    Accepted peaks must also be separated by at least
+    `min_peak_interval_s`.
+
+    Parameters
+    ----------
+    signal : np.ndarray
+        1D velocity/speed signal.
+
+    fs : float
+        Sampling frequency in Hz.
+
+    amplitude_threshold : float
+        Minimum increase from local minimum to subsequent local maximum.
+
+        Must use the same units as `signal`, e.g.:
+            wrist speed: mm/s
+            elbow angular speed: deg/s
+
+    min_peak_interval_s : float
+        Minimum time between accepted movement-unit peaks.
+        Default = 0.150 s.
+
+    Returns
+    -------
+    dict
+        {
+            "count": int,
+            "peak_indices": np.ndarray,
+            "minimum_indices": np.ndarray,
+            "amplitudes": np.ndarray,
+        }
+    """
+
+    x = np.asarray(signal, dtype=float)
+
+    if x.ndim != 1:
+        raise ValueError("signal must be 1D")
+
+    if x.size < 3:
+        return {
+            "count": 0,
+            "peak_indices": np.array([], dtype=int),
+            "minimum_indices": np.array([], dtype=int),
+            "amplitudes": np.array([], dtype=float),
+        }
+
+    # ------------------------------------------------------------------
+    # Find local maxima and minima
+    # ------------------------------------------------------------------
+
+    maxima, _ = find_peaks(x)
+    minima, _ = find_peaks(-x)
+
+    # Allow the first sample to act as the initial minimum
+    # when the signal starts by increasing.
+    if x.size >= 2 and x[0] <= x[1]:
+        minima = np.insert(minima, 0, 0)
+
+    candidate_peaks = []
+    candidate_minima = []
+    candidate_amplitudes = []
+
+    # ------------------------------------------------------------------
+    # For each local maximum, find its immediately preceding minimum
+    # ------------------------------------------------------------------
+
+    for i in range(len(maxima)):
+
+        peak_idx = maxima[i]
+
+        previous_minima = minima[minima < peak_idx]
+
+        if previous_minima.size == 0:
+            continue
+
+        min_idx = previous_minima[-1]
+
+        amplitude = x[peak_idx] - x[min_idx]
+
+        if amplitude > amplitude_threshold:
+
+            candidate_peaks.append(peak_idx)
+            candidate_minima.append(min_idx)
+            candidate_amplitudes.append(amplitude)
+
+    if len(candidate_peaks) == 0:
+        return {
+            "count": 0,
+            "peak_indices": np.array([], dtype=int),
+            "minimum_indices": np.array([], dtype=int),
+            "amplitudes": np.array([], dtype=float),
+        }
+
+    # ------------------------------------------------------------------
+    # Apply minimum time separation between movement units
+    # ------------------------------------------------------------------
+
+    min_frames = int(np.ceil(min_peak_interval_s * fs))
+
+    accepted_peaks = []
+    accepted_minima = []
+    accepted_amplitudes = []
+
+    for i in range(len(candidate_peaks)):
+
+        peak_idx = candidate_peaks[i]
+        min_idx = candidate_minima[i]
+        amplitude = candidate_amplitudes[i]
+
+        if len(accepted_peaks) == 0:
+
+            accepted_peaks.append(peak_idx)
+            accepted_minima.append(min_idx)
+            accepted_amplitudes.append(amplitude)
+
+            continue
+
+        frame_difference = peak_idx - accepted_peaks[-1]
+
+        if frame_difference >= min_frames:
+
+            accepted_peaks.append(peak_idx)
+            accepted_minima.append(min_idx)
+            accepted_amplitudes.append(amplitude)
+
+        else:
+            # Two candidate peaks occurred too close together.
+            # Retain the stronger minimum -> maximum excursion.
+            if amplitude > accepted_amplitudes[-1]:
+
+                accepted_peaks[-1] = peak_idx
+                accepted_minima[-1] = min_idx
+                accepted_amplitudes[-1] = amplitude
+
+    return {
+        "count": len(accepted_peaks),
+        "peak_indices": np.asarray(accepted_peaks, dtype=int),
+        "minimum_indices": np.asarray(accepted_minima, dtype=int),
+        "amplitudes": np.asarray(accepted_amplitudes, dtype=float),
+    }
+
+
+def compute_trunk_angle_to_horizontal(
+    trunk_base: np.ndarray,
+    trunk_top: np.ndarray,
+    vertical_axis: int = 1,
+) -> np.ndarray:
+    """
+    Calculate trunk inclination relative to the global horizontal plane.
+
+    0 deg  = horizontal
+    90 deg = vertical/upright
+
+    Parameters
+    ----------
+    trunk_base : np.ndarray
+        Dynamic hip centre, shape (N, 3).
+
+    trunk_top : np.ndarray
+        Neck position, shape (N, 3).
+
+    vertical_axis : int
+        Global vertical axis:
+            0 = X
+            1 = Y
+            2 = Z
+
+    Returns
+    -------
+    np.ndarray
+        Trunk inclination in degrees.
+    """
+
+    trunk_base = np.asarray(trunk_base, dtype=float)
+    trunk_top = np.asarray(trunk_top, dtype=float)
+
+    trunk_vec = trunk_top - trunk_base
+
+    vertical_component = trunk_vec[:, vertical_axis]
+
+    horizontal_axes = [
+        i for i in range(3)
+        if i != vertical_axis
+    ]
+
+    horizontal_magnitude = np.linalg.norm(
+        trunk_vec[:, horizontal_axes],
+        axis=1,
+    )
+
+    return np.degrees(
+        np.arctan2(
+            np.abs(vertical_component),
+            horizontal_magnitude,
+        )
+    )
+
 
 def compute_kinematics_for_segment(
     trial_name: str,
@@ -915,8 +1148,33 @@ def compute_kinematics_for_segment(
     fs: float,
     seg_start: int,
     seg_end: int,
-) -> List[np.ndarray]:
+) -> tuple[List[np.ndarray], List[float]]:
+
     dt = 1.0 / fs
+
+    # =============================================================================
+    # Movement-unit settings
+    # =============================================================================
+
+    ASSUMED_FOREARM_LENGTH_MM = 300.0
+    MU_LINEAR_THRESHOLD_MM_S = 20.0
+    MU_MIN_PEAK_INTERVAL_S = 0.150
+
+    # Wrist speed is expressed in forearm lengths / second
+    WRIST_MU_THRESHOLD_NORM = (
+        MU_LINEAR_THRESHOLD_MM_S
+        / ASSUMED_FOREARM_LENGTH_MM
+    )
+
+    # Approximate angular equivalent of 20 mm/s at a 300 mm radius
+    ELBOW_MU_THRESHOLD_DEG_S = np.degrees(
+        MU_LINEAR_THRESHOLD_MM_S
+        / ASSUMED_FOREARM_LENGTH_MM
+    )
+
+    # =============================================================================
+    # Task side
+    # =============================================================================
 
     trial_hand = infer_trial_hand(trial_name)
 
@@ -929,16 +1187,29 @@ def compute_kinematics_for_segment(
     else:
         task_hand = trial_hand
 
+    # =============================================================================
+    # Trunk / thorax
+    # =============================================================================
+
     pose_data["Hip_Centre"] = 0.5 * (
-        pose_data["Left_Hip"] + pose_data["Right_Hip"]
+        pose_data["Left_Hip"]
+        + pose_data["Right_Hip"]
     )
 
     thorax_top = pose_data["Neck"]
 
+    # IMPORTANT:
+    # Keep the dynamic hip centre for trunk movement calculations.
+    thorax_base_dynamic = pose_data["Hip_Centre"].copy()
+
     r_sh = pose_data["Right_Shoulder"]
     l_sh = pose_data["Left_Shoulder"]
 
-    thorax_base = pose_data["Hip_Centre"]
+    # -------------------------------------------------------------------------
+    # Stable thorax coordinate system
+    # -------------------------------------------------------------------------
+
+    thorax_base = pose_data["Hip_Centre"].copy()
 
     midhip_const = robust_median_point(thorax_base)
 
@@ -951,84 +1222,472 @@ def compute_kinematics_for_segment(
             "cannot build stable thorax coordinate system."
         )
 
-    thorax_base = np.tile(midhip_const, (thorax_top.shape[0], 1))
+    # Fixed base used ONLY for thorax coordinate system
+    thorax_base = np.tile(
+        midhip_const,
+        (thorax_top.shape[0], 1),
+    )
 
-    thorax_y = biomech.unit_vector(thorax_top - thorax_base)
-    thorax_temp_z = biomech.unit_vector(r_sh - l_sh)
-    thorax_x = biomech.unit_vector(np.cross(thorax_y, thorax_temp_z))
-    thorax_z = biomech.unit_vector(np.cross(thorax_x, thorax_y))
-    thorax_xyz = biomech.create_xyz_matrix(thorax_x, thorax_y, thorax_z)
+    thorax_y = biomech.unit_vector(
+        thorax_top - thorax_base
+    )
+
+    thorax_temp_z = biomech.unit_vector(
+        r_sh - l_sh
+    )
+
+    thorax_x = biomech.unit_vector(
+        np.cross(thorax_y, thorax_temp_z)
+    )
+
+    thorax_z = biomech.unit_vector(
+        np.cross(thorax_x, thorax_y)
+    )
+
+    thorax_xyz = biomech.create_xyz_matrix(
+        thorax_x,
+        thorax_y,
+        thorax_z,
+    )
+
+    # =============================================================================
+    # Task arm
+    # =============================================================================
 
     if task_hand == "left":
+
         Sho = pose_data["Left_Shoulder"]
         Elb = pose_data["Left_Elbow"]
         Wri = pose_data["Left_Wrist"]
+
         sign_lr = 1.0
 
-    elif task_hand == "right":
-        Sho = pose_data["Right_Shoulder"]
-        Elb = pose_data["Right_Elbow"]
-        Wri = pose_data["Right_Wrist"]
-        sign_lr = -1.0
-
     else:
+
         Sho = pose_data["Right_Shoulder"]
         Elb = pose_data["Right_Elbow"]
         Wri = pose_data["Right_Wrist"]
+
         sign_lr = -1.0
 
-    upperarm_y = biomech.unit_vector(Sho - Elb)
-    forearm_y = biomech.unit_vector(Elb - Wri)
+    # =============================================================================
+    # Upper-arm and forearm coordinate systems
+    # =============================================================================
 
-    v_temp = biomech.unit_vector(np.cross(upperarm_y, forearm_y)) * -1.0
+    upperarm_y = biomech.unit_vector(
+        Sho - Elb
+    )
 
-    upperarm_x = biomech.unit_vector(np.cross(upperarm_y, v_temp))
-    upperarm_z = biomech.unit_vector(np.cross(upperarm_x, upperarm_y))
-    upperarm_x = biomech.unit_vector(np.cross(upperarm_z, upperarm_y)) * sign_lr
-    upperarm_xyz = biomech.create_xyz_matrix(upperarm_x, upperarm_y, upperarm_z)
+    forearm_y = biomech.unit_vector(
+        Elb - Wri
+    )
 
-    forearm_z = biomech.unit_vector(np.cross(upperarm_y, forearm_y))
-    forearm_x = biomech.unit_vector(np.cross(forearm_z, forearm_y))
-    forearm_xyz = biomech.create_xyz_matrix(forearm_x, forearm_y, forearm_z)
+    v_temp = biomech.unit_vector(
+        np.cross(
+            upperarm_y,
+            forearm_y,
+        )
+    ) * -1.0
 
-    elbow = biomech.calculate_joint_euler_angles_zxy(upperarm_xyz, forearm_xyz)
+    upperarm_x = biomech.unit_vector(
+        np.cross(
+            upperarm_y,
+            v_temp,
+        )
+    )
+
+    upperarm_z = biomech.unit_vector(
+        np.cross(
+            upperarm_x,
+            upperarm_y,
+        )
+    )
+
+    upperarm_x = biomech.unit_vector(
+        np.cross(
+            upperarm_z,
+            upperarm_y,
+        )
+    ) * sign_lr
+
+    upperarm_xyz = biomech.create_xyz_matrix(
+        upperarm_x,
+        upperarm_y,
+        upperarm_z,
+    )
+
+    forearm_z = biomech.unit_vector(
+        np.cross(
+            upperarm_y,
+            forearm_y,
+        )
+    )
+
+    forearm_x = biomech.unit_vector(
+        np.cross(
+            forearm_z,
+            forearm_y,
+        )
+    )
+
+    forearm_xyz = biomech.create_xyz_matrix(
+        forearm_x,
+        forearm_y,
+        forearm_z,
+    )
+
+    # =============================================================================
+    # Elbow angle
+    # =============================================================================
+
+    elbow = biomech.calculate_joint_euler_angles_zxy(
+        upperarm_xyz,
+        forearm_xyz,
+    )
 
     if task_hand == "left":
+
         elbow[:, 0] *= -1
         elbow[:, 2] *= -1
-        elbow[:, 2] = elbow[:, 2] + 180
+        elbow[:, 2] += 180
 
     elbow_flexion = -elbow[:, 0]
 
-    seg_start = int(max(0, seg_start))
-    seg_end = int(min(seg_end, elbow_flexion.shape[0]))
+    # =============================================================================
+    # Segment
+    # =============================================================================
 
-    sl = slice(seg_start, seg_end)
-
-    trunk_baseline = np.linalg.norm(thorax_base[0] - thorax_top[0])
-    elbow_baseline = np.linalg.norm(Elb[0] - Sho[0])
-    wrist_baseline = np.linalg.norm(Wri[0] - Elb[0])
-
-    thorax_displacement = compute_total_displacement_from_start(
-        thorax_top,
-        start_frame=seg_start,
-        norm_baseline=trunk_baseline,
+    seg_start = int(
+        max(
+            0,
+            seg_start,
+        )
     )
 
-    elbow_speed = compute_tangential_velocity(
-        Elb,
+    seg_end = int(
+        min(
+            seg_end,
+            elbow_flexion.shape[0],
+        )
+    )
+
+    sl = slice(
+        seg_start,
+        seg_end,
+    )
+
+    Sho_seg = np.asarray(
+        Sho[sl],
+        dtype=float,
+    )
+
+    Elb_seg = np.asarray(
+        Elb[sl],
+        dtype=float,
+    )
+
+    Wri_seg = np.asarray(
+        Wri[sl],
+        dtype=float,
+    )
+
+    trunk_top_seg = np.asarray(
+        thorax_top[sl],
+        dtype=float,
+    )
+
+    trunk_base_seg = np.asarray(
+        thorax_base_dynamic[sl],
+        dtype=float,
+    )
+
+    elbow_flexion_seg = np.asarray(
+        elbow_flexion[sl],
+        dtype=float,
+    )
+
+    # =============================================================================
+    # Segment lengths / normalisation
+    # =============================================================================
+
+    trunk_baseline = np.linalg.norm(
+        trunk_top_seg[0]
+        - trunk_base_seg[0]
+    )
+
+    elbow_baseline = np.linalg.norm(
+        Elb_seg[0]
+        - Sho_seg[0]
+    )
+
+    wrist_baseline = np.linalg.norm(
+        Wri_seg[0]
+        - Elb_seg[0]
+    )
+
+    # =============================================================================
+    # Elbow angular kinematics
+    # =============================================================================
+
+    elbow_angular_velocity = np.gradient(
+        elbow_flexion_seg,
         dt,
-        norm_baseline=elbow_baseline,
     )
+
+    elbow_angular_acceleration = np.gradient(
+        elbow_angular_velocity,
+        dt,
+    )
+
+    elbow_angular_acc_zero_crossings = (
+        count_zero_crossings(
+            elbow_angular_acceleration
+        )
+    )
+
+    # Movement units use angular SPEED
+    elbow_angular_speed = np.abs(
+        elbow_angular_velocity
+    )
+
+    elbow_mu = detect_movement_units(
+        signal=elbow_angular_speed,
+        fs=fs,
+        amplitude_threshold=ELBOW_MU_THRESHOLD_DEG_S,
+        min_peak_interval_s=MU_MIN_PEAK_INTERVAL_S,
+    )
+
+    elbow_movement_units = elbow_mu["count"]
+
+    # =============================================================================
+    # Wrist linear kinematics
+    # =============================================================================
 
     wrist_speed = compute_tangential_velocity(
-        Wri,
+        Wri_seg,
         dt,
         norm_baseline=wrist_baseline,
     )
 
-    thorax_seg = np.asarray(thorax_xyz[sl], dtype=float)
-    upperarm_seg = np.asarray(upperarm_xyz[sl], dtype=float)
+    wrist_acceleration = np.gradient(
+        wrist_speed,
+        dt,
+    )
+
+    wrist_acc_zero_crossings = (
+        count_zero_crossings(
+            wrist_acceleration
+        )
+    )
+
+    wrist_mu = detect_movement_units(
+        signal=wrist_speed,
+        fs=fs,
+        amplitude_threshold=WRIST_MU_THRESHOLD_NORM,
+        min_peak_interval_s=MU_MIN_PEAK_INTERVAL_S,
+    )
+
+    wrist_movement_units = wrist_mu["count"]
+
+    # =============================================================================
+    # Elbow linear speed
+    # =============================================================================
+
+    elbow_speed = compute_tangential_velocity(
+        Elb_seg,
+        dt,
+        norm_baseline=elbow_baseline,
+    )
+
+    # =============================================================================
+    # Trunk linear kinematics
+    # =============================================================================
+
+    # Linear displacement of Neck from its starting position,
+    # normalised to trunk length.
+    thorax_displacement = (
+        compute_total_displacement_from_start(
+            trunk_top_seg,
+            start_frame=0,
+            norm_baseline=trunk_baseline,
+        )
+    )
+
+    # Maximum linear displacement from starting position
+    trunk_max_displacement = np.nanmax(
+        thorax_displacement
+    )
+
+    # Tangential speed of trunk top / Neck.
+    # Units = trunk lengths / second.
+    trunk_linear_speed = (
+        compute_tangential_velocity(
+            trunk_top_seg,
+            dt,
+            norm_baseline=trunk_baseline,
+        )
+    )
+
+    # -------------------------------------------------------------------------
+    # Trunk linear movement units
+    # -------------------------------------------------------------------------
+
+    # PoseFormer units are approximately forearm lengths.
+    # Convert the measured trunk length to approximate mm.
+    trunk_length_mm = (
+        trunk_baseline
+        * ASSUMED_FOREARM_LENGTH_MM
+    )
+
+    if (
+        np.isfinite(trunk_length_mm)
+        and trunk_length_mm > 0
+    ):
+
+        # Since trunk_linear_speed is normalised by trunk length,
+        # convert 20 mm/s into trunk-lengths/s.
+        trunk_linear_mu_threshold = (
+            MU_LINEAR_THRESHOLD_MM_S
+            / trunk_length_mm
+        )
+
+    else:
+
+        trunk_linear_mu_threshold = np.nan
+
+    if np.isfinite(trunk_linear_mu_threshold):
+
+        trunk_linear_mu = detect_movement_units(
+            signal=trunk_linear_speed,
+            fs=fs,
+            amplitude_threshold=trunk_linear_mu_threshold,
+            min_peak_interval_s=MU_MIN_PEAK_INTERVAL_S,
+        )
+
+        trunk_linear_movement_units = (
+            trunk_linear_mu["count"]
+        )
+
+    else:
+
+        trunk_linear_movement_units = 0
+
+    # =============================================================================
+    # Trunk angular kinematics
+    # =============================================================================
+
+    trunk_angle_horizontal = (
+        compute_trunk_angle_to_horizontal(
+            trunk_base=trunk_base_seg,
+            trunk_top=trunk_top_seg,
+            vertical_axis=1,  # Confirm Y is global vertical
+        )
+    )
+
+    # -------------------------------------------------------------------------
+    # Angular displacement from starting posture
+    #
+    # This is analogous to thorax_displacement:
+    #
+    #     linear:
+    #         |position(t) - position(start)|
+    #
+    #     angular:
+    #         |angle(t) - angle(start)|
+    # -------------------------------------------------------------------------
+
+    trunk_angular_displacement = np.abs(
+        trunk_angle_horizontal
+        - trunk_angle_horizontal[0]
+    )
+
+    # Largest deviation from starting trunk orientation
+    trunk_max_angular_displacement = np.nanmax(
+        trunk_angular_displacement
+    )
+
+    # Full angular ROM during the task
+    trunk_angular_rom = (
+        np.nanmax(
+            trunk_angle_horizontal
+        )
+        - np.nanmin(
+            trunk_angle_horizontal
+        )
+    )
+
+    # -------------------------------------------------------------------------
+    # Trunk angular velocity
+    # -------------------------------------------------------------------------
+
+    trunk_angular_velocity = np.gradient(
+        trunk_angle_horizontal,
+        dt,
+    )
+
+    # Movement-unit analysis uses magnitude of angular velocity
+    trunk_angular_speed = np.abs(
+        trunk_angular_velocity
+    )
+
+    # -------------------------------------------------------------------------
+    # Trunk angular movement-unit threshold
+    #
+    # Convert 20 mm/s into equivalent angular speed:
+    #
+    #     omega = v / r
+    #
+    # where r is estimated trunk length.
+    # -------------------------------------------------------------------------
+
+    if (
+        np.isfinite(trunk_length_mm)
+        and trunk_length_mm > 0
+    ):
+
+        trunk_angular_mu_threshold_deg_s = (
+            np.degrees(
+                MU_LINEAR_THRESHOLD_MM_S
+                / trunk_length_mm
+            )
+        )
+
+    else:
+
+        trunk_angular_mu_threshold_deg_s = np.nan
+
+    if np.isfinite(
+        trunk_angular_mu_threshold_deg_s
+    ):
+
+        trunk_angular_mu = detect_movement_units(
+            signal=trunk_angular_speed,
+            fs=fs,
+            amplitude_threshold=trunk_angular_mu_threshold_deg_s,
+            min_peak_interval_s=MU_MIN_PEAK_INTERVAL_S,
+        )
+
+        trunk_angular_movement_units = (
+            trunk_angular_mu["count"]
+        )
+
+    else:
+
+        trunk_angular_movement_units = 0
+
+    # =============================================================================
+    # Shoulder kinematics
+    # =============================================================================
+
+    thorax_seg = np.asarray(
+        thorax_xyz[sl],
+        dtype=float,
+    )
+
+    upperarm_seg = np.asarray(
+        upperarm_xyz[sl],
+        dtype=float,
+    )
 
     jcs = compute_shoulder_jcs(
         thorax_xyz=thorax_seg,
@@ -1038,23 +1697,77 @@ def compute_kinematics_for_segment(
         humerus_ref_for_axial="x",
     )
 
-    shoulder_elev_jcs = np.asarray(jcs["jcs_elev"], dtype=float)
-    shoulder_plane_jcs = unwrap_deg(np.asarray(jcs["jcs_plane"], dtype=float))
-    shoulder_rot_transverse_proj = unwrap_deg(
-        np.asarray(jcs["jcs_axial_orient"], dtype=float)
+    shoulder_elev_jcs = np.asarray(
+        jcs["jcs_elev"],
+        dtype=float,
     )
 
-    shoulder_flex_proj, shoulder_abd_proj = shoulder_projected_plane_angles(
+    shoulder_plane_jcs = unwrap_deg(
+        np.asarray(
+            jcs["jcs_plane"],
+            dtype=float,
+        )
+    )
+
+    shoulder_rot_transverse_proj = unwrap_deg(
+        np.asarray(
+            jcs["jcs_axial_orient"],
+            dtype=float,
+        )
+    )
+
+    (
+        shoulder_flex_proj,
+        shoulder_abd_proj,
+    ) = shoulder_projected_plane_angles(
         thorax_xyz=thorax_seg,
-        shoulder_pos=np.asarray(Sho[sl], dtype=float),
-        elbow_pos=np.asarray(Elb[sl], dtype=float),
+        shoulder_pos=Sho_seg,
+        elbow_pos=Elb_seg,
         task_hand=task_hand,
     )
 
     if task_hand == "left":
-        shoulder_rot_transverse_proj = shoulder_rot_transverse_proj - 180.0
+        shoulder_rot_transverse_proj -= 180.0
 
-    return [
+    # =============================================================================
+    # Joint angle summary metrics
+    # =============================================================================
+
+    # Shoulder flexion / extension
+    shoulder_flexion_min, shoulder_flexion_max = finite_min_max(
+        shoulder_flex_proj
+    )
+
+    shoulder_flexion_rom = (
+            shoulder_flexion_max
+            - shoulder_flexion_min
+    )
+
+    # Shoulder abduction / adduction
+    shoulder_abduction_min, shoulder_abduction_max = finite_min_max(
+        shoulder_abd_proj
+    )
+
+    shoulder_abduction_rom = (
+            shoulder_abduction_max
+            - shoulder_abduction_min
+    )
+
+    # Elbow flexion / extension
+    elbow_flexion_min, elbow_flexion_max = finite_min_max(
+        elbow_flexion_seg
+    )
+
+    elbow_flexion_rom = (
+            elbow_flexion_max
+            - elbow_flexion_min
+    )
+
+    # =============================================================================
+    # Time-series output
+    # =============================================================================
+
+    time_series = [
         shoulder_elev_jcs,
         shoulder_plane_jcs,
 
@@ -1062,12 +1775,98 @@ def compute_kinematics_for_segment(
         shoulder_abd_proj,
         shoulder_rot_transverse_proj,
 
-        elbow_flexion[sl],
+        elbow_flexion_seg,
 
-        thorax_displacement[sl],
-        elbow_speed[sl],
-        wrist_speed[sl],
+        # Trunk linear
+        thorax_displacement,
+        trunk_linear_speed,
+
+        # Trunk angular
+        trunk_angle_horizontal,
+        trunk_angular_displacement,
+        trunk_angular_velocity,
+
+        # Arm linear
+        elbow_speed,
+        wrist_speed,
+        wrist_acceleration,
+
+        # Elbow angular
+        elbow_angular_velocity,
+        elbow_angular_acceleration,
     ]
+
+    # =============================================================================
+    # Scalar summary output
+    # =============================================================================
+
+    # =============================================================================
+    # Scalar summary output
+    # =============================================================================
+
+    summary_values = [
+        # -------------------------------------------------------------------------
+        # Wrist
+        # -------------------------------------------------------------------------
+        wrist_acc_zero_crossings,
+        wrist_movement_units,
+
+        # -------------------------------------------------------------------------
+        # Elbow movement smoothness
+        # -------------------------------------------------------------------------
+        elbow_angular_acc_zero_crossings,
+        elbow_movement_units,
+
+        # -------------------------------------------------------------------------
+        # Trunk linear
+        # -------------------------------------------------------------------------
+        trunk_max_displacement,
+        trunk_linear_movement_units,
+        trunk_linear_mu_threshold,
+
+        # -------------------------------------------------------------------------
+        # Trunk angular
+        # -------------------------------------------------------------------------
+        trunk_max_angular_displacement,
+        trunk_angular_rom,
+        trunk_angular_movement_units,
+        trunk_angular_mu_threshold_deg_s,
+
+        # -------------------------------------------------------------------------
+        # Shoulder flexion
+        # -------------------------------------------------------------------------
+        shoulder_flexion_min,
+        shoulder_flexion_max,
+        shoulder_flexion_rom,
+
+        # -------------------------------------------------------------------------
+        # Shoulder abduction
+        # -------------------------------------------------------------------------
+        shoulder_abduction_min,
+        shoulder_abduction_max,
+        shoulder_abduction_rom,
+
+        # -------------------------------------------------------------------------
+        # Elbow flexion
+        # -------------------------------------------------------------------------
+        elbow_flexion_min,
+        elbow_flexion_max,
+        elbow_flexion_rom,
+    ]
+
+    if len(time_series) != len(VARIABLE_NAMES):
+        raise ValueError(
+            f"time_series has {len(time_series)} variables, "
+            f"but VARIABLE_NAMES has {len(VARIABLE_NAMES)} names."
+        )
+
+    if len(summary_values) != len(SUMMARY_NAMES):
+        raise ValueError(
+            f"summary_values has {len(summary_values)} variables, "
+            f"but SUMMARY_NAMES has {len(SUMMARY_NAMES)} names."
+        )
+
+    return time_series, summary_values
 
 
 # =============================================================================
@@ -1112,7 +1911,7 @@ def run_kinematics_for_trial(
     seg_start = 0
     seg_end = pose3d.shape[0]
 
-    vars_for_seg = compute_kinematics_for_segment(
+    vars_for_seg, summary_for_seg = compute_kinematics_for_segment(
         trial_name=trial_name,
         pose_data=pose_dict,
         fs=fs,
@@ -1121,6 +1920,8 @@ def run_kinematics_for_trial(
     )
 
     per_seg_vars = [vars_for_seg]
+    per_seg_summary = [summary_for_seg]
+
     seg_names = [trial_name]
 
     out_dir = trial_dir / "pose_3d" / "kinematics"
@@ -1132,19 +1933,10 @@ def run_kinematics_for_trial(
         n_target=n_target,
     )
 
-    norm_combined = combine_sheets_to_single(norm_sheets, kind="norm", fs=fs)
-
-    norm_path = write_excel_with_graphs(
+    norm_path = write_excel(
         out_dir=out_dir,
-        df=norm_combined,
+        sheets=norm_sheets,
         filename="mmc_kinematics_norm.xlsx",
-        x_col="phase_0to1",
-    )
-
-    norm_json_path = write_results_json(
-        out_dir=out_dir,
-        df=norm_combined,
-        filename="mmc_kinematics_norm.json",
     )
 
     raw_sheets = build_raw_sheets(
@@ -1152,24 +1944,29 @@ def run_kinematics_for_trial(
         trial_names=seg_names,
     )
 
-    raw_combined = combine_sheets_to_single(raw_sheets, kind="raw", fs=fs)
+    summary_df = build_summary_sheet(
+        per_trial_summary=per_seg_summary,
+        trial_names=seg_names,
+    )
 
-    raw_path = write_single_sheet(
+    json_path = write_results_json(
         out_dir=out_dir,
-        df=raw_combined,
+        sheets=norm_sheets,
+        summary_df=summary_df,
+        filename="mmc_kinematics_norm.json",
+    )
+
+    raw_sheets["Summary"] = summary_df
+
+    raw_path = write_excel(
+        out_dir=out_dir,
+        sheets=raw_sheets,
         filename="mmc_kinematics_raw.xlsx",
     )
 
-    raw_json_path = write_results_json(
-        out_dir=out_dir,
-        df=raw_combined,
-        filename="mmc_kinematics_raw.json",
-    )
-
     logging.info(f"✅ wrote {norm_path}")
-    logging.info(f"✅ wrote {norm_json_path}")
     logging.info(f"✅ wrote {raw_path}")
-    logging.info(f"✅ wrote {raw_json_path}")
+    logging.info(f"✅ wrote {json_path}")
 
 
 # =============================================================================
@@ -1236,7 +2033,10 @@ def parse_args_cli():
         type=str,
         choices=["left", "right"],
         default=None,
-        help="Explicitly set the assessed arm. Overrides name-based inference.",
+        help=(
+            "Which hand performed the task. Overrides inference from the "
+            "trial folder name."
+        ),
     )
 
     return parser.parse_args()
@@ -1246,7 +2046,6 @@ def main(args=None):
     if args is None:
         args = parse_args_cli()
 
-    # Apply explicit hand override if provided.
     global TASK_HAND_OVERRIDE
     if getattr(args, "task_hand", None):
         TASK_HAND_OVERRIDE = args.task_hand

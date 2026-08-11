@@ -22,5 +22,6 @@ class Result(Base, TimestampMixin):
     kinematics_json: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False
     )
+    summary_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     analysis: Mapped["Analysis"] = relationship(back_populates="result")

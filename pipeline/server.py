@@ -185,13 +185,21 @@ async def analyze(
             )
 
         with kinematics_path.open() as f:
-            kinematics = json.load(f)
+            output = json.load(f)
+
+        if isinstance(output, dict):
+            kinematics = output.get("kinematics", [])
+            summary = output.get("summary", {})
+        else:
+            kinematics = output
+            summary = {}
 
         return {
             "action": action,
             "hand": hand,
             "trial": trial,
             "kinematics": kinematics,
+            "summary": summary,
             "video_base64": (
                 base64.b64encode(video_path.read_bytes()).decode()
                 if return_video

@@ -18,8 +18,15 @@ import {
   IconShowVideo,
 } from '@/shared/components/ui/icons'
 import { formatDate, formatDateTime } from '@/shared/format'
-import type { Analysis, KinematicsRow, Visit } from '@/types/models'
-import { computeMetrics, MEASURES } from '@/features/visits/metrics'
+import type { Analysis, AnalysisSummary, Visit } from '@/types/models'
+import {
+  COMPENSATION_FIELDS,
+  formatValue,
+  RANGE_ROWS,
+  SMOOTHNESS_FIELDS,
+  summaryValue,
+  type SummaryField,
+} from '@/features/visits/metrics'
 
 export function VisitPage() {
   const { patientId, visitId } = useParams()
@@ -301,53 +308,102 @@ function AnalysisBody({ analysis }: { analysis: Analysis }) {
     )
   }
 
-  const rows = analysis.result?.kinematics_json ?? []
   return (
-    <div className="space-y-2">
-      {/* <span className="inline-block rounded bg-green-100 px-2 py-0.5 text-base font-semibold text-green-800">
-        OKAY
-      </span> */}
-      <KinematicsSummary rows={rows} />
+    <AnalysisSummaryTables summary={analysis.result?.summary_json ?? null} />
+  )
+}
+
+function AnalysisSummaryTables({
+  summary,
+}: {
+  summary: AnalysisSummary | null
+}) {
+  if (!summary || Object.keys(summary).length === 0) {
+    return (
+      <p className="text-base text-gray-500">
+        No summary metrics for this analysis.
+      </p>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+      <section className="lg:flex-1">
+        <h4 className="mb-1 text-base font-semibold text-gray-800">
+          Range of motion (°)
+        </h4>
+        <div className="overflow-x-auto pb-2">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-gray-600">
+                <th className="px-2 py-1 text-left font-medium">Measure</th>
+                <th className="px-2 py-1 text-right font-medium">Min</th>
+                <th className="px-2 py-1 text-right font-medium">Max</th>
+                <th className="px-2 py-1 text-right font-medium">Range</th>
+              </tr>
+            </thead>
+            <tbody>
+              {RANGE_ROWS.map((row) => (
+                <tr key={row.label} className="border-t border-gray-100">
+                  <td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
+                    {row.label}
+                  </td>
+                  {[row.minKey, row.maxKey, row.romKey].map((key) => (
+                    <td
+                      key={key}
+                      className="px-2 py-1 text-right tabular-nums"
+                    >
+                      {formatValue(summaryValue(summary, key))}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <SummaryFieldTable
+        title="Smoothness"
+        fields={SMOOTHNESS_FIELDS}
+        summary={summary}
+      />
+      <SummaryFieldTable
+        title="Compensation (trunk motion)"
+        fields={COMPENSATION_FIELDS}
+        summary={summary}
+      />
     </div>
   )
 }
 
-function KinematicsSummary({ rows }: { rows: KinematicsRow[] }) {
-  if (rows.length === 0) {
-    return <p className="text-base text-gray-500">No kinematics data.</p>
-  }
-  const metrics = computeMetrics(rows)
-
+function SummaryFieldTable({
+  title,
+  fields,
+  summary,
+}: {
+  title: string
+  fields: SummaryField[]
+  summary: AnalysisSummary
+}) {
   return (
-    <div className="overflow-x-auto pb-4">
-      <table className="text-sm">
-        <thead>
-          <tr className="text-left align-bottom text-gray-600">
-            <th className="px-2 py-1 font-medium">Metric</th>
-            {MEASURES.map((m) => (
-              // Narrow and wrapping: nine columns otherwise force a very
-              // wide table.
-              <th key={m.key} className="w-24 px-2 py-1 font-medium">
-                {m.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
+    <section className="lg:flex-1">
+      <h4 className="mb-1 text-base font-semibold text-gray-800">{title}</h4>
+      <table className="w-full text-sm">
         <tbody>
-          {metrics.map((metric) => (
-            <tr key={metric.id} className="border-t border-gray-100">
-              <td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
-                {metric.label}
+          {fields.map((field) => (
+            <tr key={field.key} className="border-t border-gray-100">
+              <td className="px-2 py-1 pr-6 text-gray-700">
+                {field.label}
+                {field.unit ? ` (${field.unit})` : ''}
               </td>
-              {metric.values.map((value, i) => (
-                <td key={MEASURES[i].key} className="px-2 py-1 tabular-nums">
-                  {value === null ? '-' : `${value.toFixed(2)}${metric.unit}`}
-                </td>
-              ))}
+              <td className="px-2 py-1 text-right tabular-nums">
+                {formatValue(summaryValue(summary, field.key))}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   )
 }

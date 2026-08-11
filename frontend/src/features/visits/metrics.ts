@@ -1,112 +1,92 @@
-import type { KinematicsRow } from '@/types/models'
+import type { AnalysisSummary } from '@/types/models'
 
-export interface Measure {
-  /** Key as produced by the pipeline. */
-  key: keyof KinematicsRow
+// All metrics are computed by the analysis script on the raw signal, before
+// phase-normalisation, so nothing is recomputed here: this module only names
+// and groups the values for display.
+
+export interface RangeRow {
   label: string
+  minKey: string
+  maxKey: string
+  romKey: string
 }
 
-// The phase columns are indices, not measurements, so they are not shown.
-// They remain in the stored kinematics.
-export const MEASURES: Measure[] = [
-  { key: 'shoulder elevation', label: 'Shoulder elevation' },
+export const RANGE_ROWS: RangeRow[] = [
   {
-    key: 'shoulder plane of elevation',
-    label: 'Shoulder plane of elevation',
+    label: 'Shoulder flexion',
+    minKey: 'shoulder flexion min deg',
+    maxKey: 'shoulder flexion max deg',
+    romKey: 'shoulder flexion rom deg',
   },
   {
-    key: 'shoulder flex sagittal proj',
-    label: 'Shoulder flexion (sagittal)',
+    label: 'Shoulder abduction',
+    minKey: 'shoulder abduction min deg',
+    maxKey: 'shoulder abduction max deg',
+    romKey: 'shoulder abduction rom deg',
   },
   {
-    key: 'shoulder abd frontal proj',
-    label: 'Shoulder abduction (frontal)',
+    label: 'Elbow flexion',
+    minKey: 'elbow flexion min deg',
+    maxKey: 'elbow flexion max deg',
+    romKey: 'elbow flexion rom deg',
   },
-  {
-    key: 'shoulder rot transverse proj',
-    label: 'Shoulder rotation (transverse)',
-  },
-  { key: 'elbow flex-ext', label: 'Elbow flexion/extension' },
-  { key: 'trunk displacement norm', label: 'Trunk displacement' },
-  { key: 'elbow velocity norm', label: 'Elbow velocity' },
-  { key: 'wrist velocity norm', label: 'Wrist velocity' },
 ]
 
-export interface MetricDefinition {
-  id: string
+export interface SummaryField {
+  key: string
   label: string
-  compute: (values: number[]) => number | null
   unit?: string
-  optional?: boolean
 }
 
-function series(rows: KinematicsRow[], measure: Measure): number[] {
-  return rows
-    .map((row) => Number(row[measure.key]))
-    .filter((v) => Number.isFinite(v))
-}
-
-/** Peak-to-peak excursion: the span the measure covers over the movement. */
-export function computeRange(values: number[]): number | null {
-  if (values.length === 0) return null
-  return Math.max(...values) - Math.min(...values)
-}
-
-export function computeSmoothness(values: number[]): number | null {
-  return computeRange(values)
-}
-
-export function computeCompensation(values: number[]): number | null {
-  return computeRange(values)
-}
-
-export const METRICS: MetricDefinition[] = [
-  { id: 'range', label: 'Range', compute: computeRange, unit: '°' },
+export const SMOOTHNESS_FIELDS: SummaryField[] = [
+  { key: 'wrist movement units', label: 'Wrist movement units' },
   {
-    id: 'smoothness',
-    label: 'Smoothness',
-    compute: computeSmoothness,
-    unit: '°',
+    key: 'wrist acc zero crossings',
+    label: 'Wrist acceleration zero crossings',
   },
+  { key: 'elbow movement units', label: 'Elbow movement units' },
   {
-    id: 'compensation',
-    label: 'Compensation',
-    compute: computeCompensation,
-    unit: '°',
-    optional: true,
+    key: 'elbow angular acc zero crossings',
+    label: 'Elbow angular acceleration zero crossings',
   },
 ]
 
-export interface MetricRow {
-  id: string
-  label: string
-  unit: string
-  values: (number | null)[]
-}
+export const COMPENSATION_FIELDS: SummaryField[] = [
+  { key: 'trunk max displacement norm', label: 'Max linear displacement' },
+  { key: 'trunk linear movement units', label: 'Linear movement units' },
+  {
+    key: 'trunk max angular displacement deg',
+    label: 'Max angular displacement',
+    unit: '°',
+  },
+  { key: 'trunk angular rom deg', label: 'Angular range', unit: '°' },
+  { key: 'trunk angular movement units', label: 'Angular movement units' },
+]
 
-export function computeMetrics(rows: KinematicsRow[]): MetricRow[] {
-  const columns = MEASURES.map((measure) => series(rows, measure))
+// Detection thresholds are algorithm parameters, not patient measurements,
+// so they are deliberately not shown: 'trunk linear mu threshold' and
+// 'trunk angular mu threshold deg_s'.
 
-  return METRICS.map((metric) => ({
-    id: metric.id,
-    label: metric.label,
-    unit: metric.unit ?? '',
-    values: columns.map((values) => metric.compute(values)),
-  })).filter((row, index) => {
-    const definition = METRICS[index]
-    // Drop an optional metric entirely when nothing could be computed.
-    return !definition.optional || row.values.some((v) => v !== null)
-  })
-}
+/** Every value that can be plotted over time, in display order. */
+export const CHART_SERIES: SummaryField[] = [
+  ...RANGE_ROWS.map((r) => ({
+    key: r.romKey,
+    label: `${r.label} range`,
+    unit: '°',
+  })),
+  ...SMOOTHNESS_FIELDS,
+  ...COMPENSATION_FIELDS,
+]
 
-/** One metric value for one measure, or null when it cannot be computed. */
-export function metricValue(
-  rows: KinematicsRow[],
-  measureKey: keyof KinematicsRow,
-  metricId: string,
+export function summaryValue(
+  summary: AnalysisSummary | null | undefined,
+  key: string,
 ): number | null {
-  const definition = METRICS.find((m) => m.id === metricId)
-  const measure = MEASURES.find((m) => m.key === measureKey)
-  if (!definition || !measure) return null
-  return definition.compute(series(rows, measure))
+  const value = summary?.[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+export function formatValue(value: number | null, unit?: string): string {
+  if (value === null) return '-'
+  return `${value.toFixed(2)}${unit ?? ''}`
 }

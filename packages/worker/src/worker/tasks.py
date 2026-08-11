@@ -88,7 +88,11 @@ def run_analysis(
             return
 
         # Store the result and mark complete.
-        result = Result(analysis_id=analysis.id, kinematics_json=kinematics)
+        result = Result(
+            analysis_id=analysis.id,
+            kinematics_json=kinematics,
+            summary_json=payload.get("summary"),
+        )
         db.add(result)
         analysis.status = "complete"
         analysis.completed_at = datetime.now(timezone.utc)

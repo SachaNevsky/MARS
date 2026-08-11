@@ -8,7 +8,7 @@ class PatientBase(BaseModel):
     first_name: str
     last_name: str
     date_of_birth: date
-    ward: str
+    ward: str | None = None
     participant_code: str
 
 

@@ -9,13 +9,17 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { IconBack, IconChevron, IconChevronLeft } from '@/shared/components/ui/icons'
 import { usePatientAnalyses } from '@/features/analyses/api'
 import { useVisits } from '@/features/visits/api'
 import { actionName } from '@/features/visits/actions'
-import { MEASURES, METRICS, metricValue } from '@/features/visits/metrics'
+import { CHART_SERIES, summaryValue } from '@/features/visits/metrics'
 import { Button } from '@/shared/components/ui/Button'
-import { IconCancel, IconSettings } from '@/shared/components/ui/icons'
+import {
+  IconCancel,
+  IconChevron,
+  IconChevronLeft,
+  IconSettings,
+} from '@/shared/components/ui/icons'
 import { formatDate } from '@/shared/format'
 import type { Analysis, Visit } from '@/types/models'
 
@@ -44,16 +48,13 @@ function aggregateValues(values: number[], how: Aggregate): number | null {
 function buildPoints(
   analyses: Analysis[],
   visits: Visit[],
-  measureKey: (typeof MEASURES)[number]['key'],
-  metricId: string,
+  seriesKey: string,
   xMode: XMode,
   aggregate: Aggregate,
 ): ChartPoint[] {
-  const valueOf = (analysis: Analysis): number | null => {
-    const rows = analysis.result?.kinematics_json
-    if (!rows || rows.length === 0) return null
-    return metricValue(rows, measureKey, metricId)
-  }
+  // Values come straight from the analysis script's summary metrics.
+  const valueOf = (analysis: Analysis): number | null =>
+    summaryValue(analysis.result?.summary_json, seriesKey)
 
   if (xMode === 'analysis') {
     // Each analysis is its own point. Left and right land on different x
@@ -106,8 +107,7 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
   const visitsQuery = useVisits(patientId)
 
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [metricId, setMetricId] = useState(METRICS[0].id)
-  const [measureKey, setMeasureKey] = useState(MEASURES[0].key)
+  const [seriesKey, setSeriesKey] = useState(CHART_SERIES[0].key)
   const [xMode, setXMode] = useState<XMode>('visit')
   const [aggregate, setAggregate] = useState<Aggregate>('mean')
   const [hands, setHands] = useState<string[]>(['left', 'right'])
@@ -122,8 +122,9 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
     strip.scrollBy({ left: direction * step, behavior: 'smooth' })
   }
 
-  const metric = METRICS.find((m) => m.id === metricId)
-  const axisLabel = metric?.unit === '°' ? 'Degrees' : (metric?.unit ?? '')
+  const series = CHART_SERIES.find((s) => s.key === seriesKey)
+  // Movement units and zero crossings are counts, not angles.
+  const axisLabel = series?.unit === '°' ? 'Degrees' : 'Count'
 
   const completed = useMemo(
     () =>
@@ -157,10 +158,7 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
   return (
     <div className="relative">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-base text-gray-500">
-          {METRICS.find((m) => m.id === metricId)?.label} ·{' '}
-          {MEASURES.find((m) => m.key === measureKey)?.label}
-        </p>
+        <p className="text-base text-gray-500">{series?.label}</p>
         <Button
           variant="secondary"
           icon={settingsOpen ? <IconCancel /> : <IconSettings />}
@@ -180,8 +178,7 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
           const points = buildPoints(
             completed.filter((a) => a.action === action),
             visitsQuery.data ?? [],
-            measureKey,
-            metricId,
+            seriesKey,
             xMode,
             aggregate,
           )
@@ -267,10 +264,8 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 
       {settingsOpen && (
         <ChartSettings
-          metricId={metricId}
-          setMetricId={setMetricId}
-          measureKey={measureKey}
-          setMeasureKey={setMeasureKey}
+          seriesKey={seriesKey}
+          setSeriesKey={setSeriesKey}
           xMode={xMode}
           setXMode={setXMode}
           aggregate={aggregate}
@@ -289,10 +284,8 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 }
 
 function ChartSettings({
-  metricId,
-  setMetricId,
-  measureKey,
-  setMeasureKey,
+  seriesKey,
+  setSeriesKey,
   xMode,
   setXMode,
   aggregate,
@@ -303,10 +296,8 @@ function ChartSettings({
   hiddenActions,
   onToggleAction,
 }: {
-  metricId: string
-  setMetricId: (v: string) => void
-  measureKey: (typeof MEASURES)[number]['key']
-  setMeasureKey: (v: (typeof MEASURES)[number]['key']) => void
+  seriesKey: string
+  setSeriesKey: (v: string) => void
   xMode: XMode
   setXMode: (v: XMode) => void
   aggregate: Aggregate
@@ -327,30 +318,13 @@ function ChartSettings({
       <label className="block text-base">
         <span className="mb-1 block font-medium text-gray-700">Metric</span>
         <select
-          value={metricId}
-          onChange={(e) => setMetricId(e.target.value)}
+          value={seriesKey}
+          onChange={(e) => setSeriesKey(e.target.value)}
           className={selectClass}
         >
-          {METRICS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="block text-base">
-        <span className="mb-1 block font-medium text-gray-700">Measure</span>
-        <select
-          value={measureKey}
-          onChange={(e) =>
-            setMeasureKey(e.target.value as (typeof MEASURES)[number]['key'])
-          }
-          className={selectClass}
-        >
-          {MEASURES.map((m) => (
-            <option key={m.key} value={m.key}>
-              {m.label}
+          {CHART_SERIES.map((s) => (
+            <option key={s.key} value={s.key}>
+              {s.label}
             </option>
           ))}
         </select>

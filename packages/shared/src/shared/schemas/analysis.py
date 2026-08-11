@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 class ResultRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     kinematics_json: Any
+    summary_json: Any | None = None
 
 
 class AnalysisRead(BaseModel):
