@@ -107,8 +107,8 @@ ok "Frontend dependencies installed."
 # ============================================================
 # 6. Start infrastructure containers
 # ============================================================
-step "Starting infrastructure (docker compose up -d)"
-docker compose up -d
+step "Starting infrastructure (docker compose up -d --build)"
+docker compose up -d --build
 ok "Infrastructure containers created/started."
 
 echo "  Waiting for Postgres to be ready..."
