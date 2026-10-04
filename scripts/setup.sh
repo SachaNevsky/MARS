@@ -158,6 +158,17 @@ else
 fi
 
 # ============================================================
+# 10. Seed a demo patient with progress data
+# ============================================================
+step "Creating demo patient"
+if [[ "${MARS_DEV_SEED:-1}" == "1" ]]; then
+  uv run --env-file .env python packages/api/scripts/demo_data.py
+  ok "Demo patient ready (John Doe)."
+else
+  warn "MARS_DEV_SEED=0 - skipping demo patient creation."
+fi
+
+# ============================================================
 # Done
 # ============================================================
 step "Setup complete"

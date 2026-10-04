@@ -25,6 +25,7 @@ type Hand = 'left' | 'right'
 type HandFilter = 'both' | Hand
 type XMode = 'visit' | 'analysis'
 type Aggregate = 'mean' | 'max'
+type TimeScale = 'linear' | 'scaled'
 
 const HANDS: Hand[] = ['left', 'right']
 
@@ -44,6 +45,7 @@ const FIELD_LABEL_CLASS = 'mb-1 block truncate font-medium text-gray-700'
 
 interface ChartPoint {
 	key: string
+	time: number
 	label: string
 	tooltipLabel: string
 	visitId: string
@@ -53,6 +55,7 @@ interface ChartPoint {
 
 interface VisitStart {
 	key: string
+	time: number
 	value: number
 }
 
@@ -66,6 +69,49 @@ function localDate(iso: string): string {
 	const date = new Date(iso)
 	const pad = (n: number) => String(n).padStart(2, '0')
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+const SHORT_DATE = new Intl.DateTimeFormat(undefined, {
+	day: 'numeric',
+	month: 'short',
+})
+
+function parseLocalDate(isoDate: string): Date | null {
+	const [year, month, day] = isoDate.split('-').map(Number)
+	if (!year || !month || !day) return null
+	return new Date(year, month - 1, day, 12)
+}
+
+function shortDate(isoDate: string): string {
+	const date = parseLocalDate(isoDate)
+	return date ? SHORT_DATE.format(date) : isoDate
+}
+
+function localDayAt(time: number, offsetDays: number, hour: number): number {
+	const date = new Date(time)
+	return new Date(
+		date.getFullYear(),
+		date.getMonth(),
+		date.getDate() + offsetDays,
+		hour,
+	).getTime()
+}
+
+function timeAxis(points: ChartPoint[]): {
+	domain: [number, number]
+	ticks: number[]
+} {
+	if (points.length === 0) return { domain: [0, 1], ticks: [] }
+	const times = points.map((p) => p.time)
+	const first = Math.min(...times)
+	const last = Math.max(...times)
+	const ticks = [...new Set(times.map((time) => localDayAt(time, 0, 12)))].sort(
+		(a, b) => a - b,
+	)
+	return {
+		domain: [localDayAt(first, 0, 0), localDayAt(last, 1, 0)],
+		ticks,
+	}
 }
 
 function buildPoints(
@@ -92,11 +138,15 @@ function buildPoints(
 					visitOrder(a.visit_id).localeCompare(visitOrder(b.visit_id)) ||
 					a.created_at.localeCompare(b.created_at),
 			)
-			.map((analysis) => {
+			.map((analysis, index, sorted) => {
 				const value = valueOf(analysis)
+				const day = localDate(analysis.created_at)
+				const sameDayAsPrevious =
+					index > 0 && localDate(sorted[index - 1].created_at) === day
 				return {
 					key: analysis.id,
-					label: formatDate(localDate(analysis.created_at)),
+					time: Date.parse(analysis.created_at),
+					label: sameDayAsPrevious ? '' : shortDate(day),
 					tooltipLabel: formatDateTime(analysis.created_at),
 					visitId: analysis.visit_id,
 					left: analysis.hand === 'left' ? value : null,
@@ -124,11 +174,14 @@ function buildPoints(
 					aggregate,
 				)
 
-			const label = formatDate(visitById.get(visitId)?.date ?? '')
+			const visitDate = visitById.get(visitId)?.date ?? ''
 			return {
 				key: visitId,
-				label,
-				tooltipLabel: label,
+				time:
+					parseLocalDate(visitDate)?.getTime() ??
+					Date.parse(group[0].created_at),
+				label: shortDate(visitDate),
+				tooltipLabel: formatDate(visitDate),
 				visitId,
 				left: forHand('left'),
 				right: forHand('right'),
@@ -146,7 +199,11 @@ function visitStarts(points: ChartPoint[], hands: Hand[]): VisitStart[] {
 			.filter((v): v is number => v !== null)
 		if (values.length === 0) continue
 		seen.add(point.visitId)
-		starts.push({ key: point.key, value: Math.max(...values) })
+		starts.push({
+			key: point.key,
+			time: point.time,
+			value: Math.max(...values),
+		})
 	}
 	return starts
 }
@@ -170,6 +227,7 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 	const [xMode, setXMode] = useState<XMode>('visit')
 	const [aggregate, setAggregate] = useState<Aggregate>('mean')
 	const [handFilter, setHandFilter] = useState<HandFilter>('both')
+	const [timeScale, setTimeScale] = useState<TimeScale>('linear')
 
 	const completed = useMemo(
 		() =>
@@ -207,6 +265,13 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 		() => new Map(points.map((p) => [p.key, p])),
 		[points],
 	)
+
+	const pointByTime = useMemo(
+		() => new Map(points.map((p) => [p.time, p])),
+		[points],
+	)
+
+	const scaledAxis = useMemo(() => timeAxis(points), [points])
 
 	const visibleHands = handFilter === 'both' ? HANDS : [handFilter]
 	const starts = visitStarts(points, visibleHands)
@@ -276,11 +341,27 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 				<ResponsiveContainer width="100%" height="100%">
 					<LineChart data={points}>
 						<CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-						<XAxis
-							dataKey="key"
-							tick={{ fontSize: 12 }}
-							tickFormatter={(key: string) => pointByKey.get(key)?.label ?? ''}
-						/>
+						{timeScale === 'scaled' ? (
+							<XAxis
+								dataKey="time"
+								type="number"
+								domain={scaledAxis.domain}
+								ticks={scaledAxis.ticks}
+								tick={{ fontSize: 12 }}
+								tickFormatter={(time: number) =>
+									SHORT_DATE.format(new Date(time))
+								}
+							/>
+						) : (
+							<XAxis
+								dataKey="key"
+								interval={xMode === 'analysis' ? 0 : 'preserveEnd'}
+								tick={{ fontSize: 12 }}
+								tickFormatter={(key: string) =>
+									pointByKey.get(key)?.label ?? ''
+								}
+							/>
+						)}
 						<YAxis
 							tick={{ fontSize: 12 }}
 							width={56}
@@ -292,11 +373,15 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 							}}
 						/>
 						<Tooltip
-							labelFormatter={(label: ReactNode) =>
-								typeof label === 'string'
-									? (pointByKey.get(label)?.tooltipLabel ?? label)
-									: label
-							}
+							labelFormatter={(label: ReactNode) => {
+								const point =
+									typeof label === 'string'
+										? pointByKey.get(label)
+										: typeof label === 'number'
+											? pointByTime.get(label)
+											: undefined
+								return point?.tooltipLabel ?? label
+							}}
 							formatter={(value) =>
 								typeof value === 'number' ? value.toFixed(2) : value
 							}
@@ -306,8 +391,14 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 							<ReferenceLine
 								key={start.key}
 								segment={[
-									{ x: start.key, y: start.value },
-									{ x: start.key, y: floor },
+									{
+										x: timeScale === 'scaled' ? start.time : start.key,
+										y: start.value,
+									},
+									{
+										x: timeScale === 'scaled' ? start.time : start.key,
+										y: floor,
+									},
 								]}
 								stroke="#6b7280"
 								strokeDasharray="2 4"
@@ -327,6 +418,20 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 						))}
 					</LineChart>
 				</ResponsiveContainer>
+			</div>
+
+			<div className="flex justify-end">
+				<label className="flex items-center gap-2 text-sm text-gray-700">
+					<span className="font-medium">Time axis</span>
+					<select
+						value={timeScale}
+						onChange={(e) => setTimeScale(e.target.value as TimeScale)}
+						className="rounded border border-gray-300 px-2 py-1 text-sm"
+					>
+						<option value="linear">Linear time</option>
+						<option value="scaled">Scaled time</option>
+					</select>
+				</label>
 			</div>
 		</div>
 	)
