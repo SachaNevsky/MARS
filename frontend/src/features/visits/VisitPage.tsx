@@ -1,6 +1,6 @@
 // frontend/src/features/visits/VisitPage.tsx
 
-import { useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDeleteVisit, useVisit } from '@/features/visits/api'
 import {
@@ -16,6 +16,8 @@ import {
 	IconAssessment,
 	IconBack,
 	IconCamera,
+	IconCollapse,
+	IconExpand,
 	IconHideVideo,
 	IconShowVideo,
 } from '@/shared/components/ui/icons'
@@ -23,12 +25,18 @@ import { formatDate, formatDateTime } from '@/shared/format'
 import type { Analysis, AnalysisSummary, Visit } from '@/types/models'
 import {
 	COMPENSATION_FIELDS,
+	DEGREES,
 	formatValue,
 	RANGE_ROWS,
+	SIMPLE_FIELDS,
 	SMOOTHNESS_FIELDS,
 	summaryValue,
 	type SummaryField,
 } from '@/features/visits/metrics'
+
+const RANGE_TITLE = 'Range of motion'
+const SMOOTHNESS_TITLE = 'Smoothness'
+const COMPENSATION_TITLE = 'Compensation (trunk motion)'
 
 export function VisitPage() {
 	const { patientId, visitId } = useParams()
@@ -312,6 +320,8 @@ function AnalysisSummaryTables({
 }: {
 	summary: AnalysisSummary | null
 }) {
+	const [expanded, setExpanded] = useState(false)
+
 	if (!summary || Object.keys(summary).length === 0) {
 		return (
 			<p className="text-base text-gray-500">
@@ -321,53 +331,89 @@ function AnalysisSummaryTables({
 	}
 
 	return (
-		<div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-			<section className="lg:flex-1">
-				<h4 className="mb-1 text-base font-semibold text-gray-800">
-					Range of motion (°)
-				</h4>
-				<div className="overflow-x-auto pb-2">
-					<table className="w-full text-sm">
-						<thead>
-							<tr className="text-gray-600">
-								<th className="px-2 py-1 text-left font-medium">Measure</th>
-								<th className="px-2 py-1 text-right font-medium">Min</th>
-								<th className="px-2 py-1 text-right font-medium">Max</th>
-								<th className="px-2 py-1 text-right font-medium">Range</th>
-							</tr>
-						</thead>
-						<tbody>
-							{RANGE_ROWS.map((row) => (
-								<tr key={row.label} className="border-t border-gray-100">
-									<td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
-										{row.label}
-									</td>
-									{[row.minKey, row.maxKey, row.romKey].map((key) => (
-										<td
-											key={key}
-											className="px-2 py-1 text-right tabular-nums"
-										>
-											{formatValue(summaryValue(summary, key))}
-										</td>
-									))}
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-			</section>
+		<div className="space-y-5 pt-3">
+			<div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+				{expanded ? (
+					<>
+						<RangeTable summary={summary} />
+						<SummaryFieldTable
+							title={SMOOTHNESS_TITLE}
+							fields={SMOOTHNESS_FIELDS}
+							summary={summary}
+						/>
+						<SummaryFieldTable
+							title={COMPENSATION_TITLE}
+							fields={COMPENSATION_FIELDS}
+							summary={summary}
+							helpAlign="end"
+						/>
+					</>
+				) : (
+					<>
+						<SummaryFieldTable
+							title={RANGE_TITLE}
+							fields={[SIMPLE_FIELDS.range]}
+							summary={summary}
+						/>
+						<SummaryFieldTable
+							title={SMOOTHNESS_TITLE}
+							fields={[SIMPLE_FIELDS.smoothness]}
+							summary={summary}
+						/>
+						<SummaryFieldTable
+							title={COMPENSATION_TITLE}
+							fields={[SIMPLE_FIELDS.compensation]}
+							summary={summary}
+							helpAlign="end"
+						/>
+					</>
+				)}
+			</div>
 
-			<SummaryFieldTable
-				title="Smoothness"
-				fields={SMOOTHNESS_FIELDS}
-				summary={summary}
-			/>
-			<SummaryFieldTable
-				title="Compensation (trunk motion)"
-				fields={COMPENSATION_FIELDS}
-				summary={summary}
-			/>
+			<div className="flex justify-end">
+				<Button
+					variant="secondary"
+					icon={expanded ? <IconCollapse /> : <IconExpand />}
+					onClick={() => setExpanded((e) => !e)}
+				>
+					{expanded ? 'Show fewer metrics' : 'Show all metrics'}
+				</Button>
+			</div>
 		</div>
+	)
+}
+
+function RangeTable({ summary }: { summary: AnalysisSummary }) {
+	return (
+		<section className="lg:flex-1">
+			<SectionHeading title={`${RANGE_TITLE} (${DEGREES})`} />
+			<div className="overflow-x-auto pb-2">
+				<table className="w-full text-sm">
+					<thead>
+						<tr className="text-gray-600">
+							<th className="px-2 py-1 text-left font-medium">Measure</th>
+							<th className="px-2 py-1 text-right font-medium">Min</th>
+							<th className="px-2 py-1 text-right font-medium">Max</th>
+							<th className="px-2 py-1 text-right font-medium">Range</th>
+						</tr>
+					</thead>
+					<tbody>
+						{RANGE_ROWS.map((row) => (
+							<tr key={row.label} className="border-t border-gray-100">
+								<td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
+									{row.label}
+								</td>
+								{[row.minKey, row.maxKey, row.romKey].map((key) => (
+									<td key={key} className="px-2 py-1 text-right tabular-nums">
+										{formatValue(summaryValue(summary, key))}
+									</td>
+								))}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
+		</section>
 	)
 }
 
@@ -375,14 +421,16 @@ function SummaryFieldTable({
 	title,
 	fields,
 	summary,
+	helpAlign = 'start',
 }: {
 	title: string
 	fields: SummaryField[]
 	summary: AnalysisSummary
+	helpAlign?: TooltipAlign
 }) {
 	return (
 		<section className="lg:flex-1">
-			<h4 className="mb-1 text-base font-semibold text-gray-800">{title}</h4>
+			<SectionHeading title={title} helpAlign={helpAlign} />
 			<table className="w-full text-sm">
 				<tbody>
 					{fields.map((field) => (
@@ -399,5 +447,107 @@ function SummaryFieldTable({
 				</tbody>
 			</table>
 		</section>
+	)
+}
+
+type TooltipAlign = 'start' | 'end'
+
+const TOOLTIP_VIEWPORT_MARGIN = 16
+
+function SectionHeading({
+	title,
+	helpAlign = 'start',
+}: {
+	title: string
+	helpAlign?: TooltipAlign
+}) {
+	return (
+		<h4 className="mb-2 flex items-center gap-2 text-base font-semibold text-gray-800">
+			{title}
+			<HelpButton label={title} text={title} align={helpAlign} />
+		</h4>
+	)
+}
+
+function HelpButton({
+	label,
+	text,
+	align = 'start',
+}: {
+	label: string
+	text: string
+	align?: TooltipAlign
+}) {
+	const [open, setOpen] = useState(false)
+	const [shift, setShift] = useState(0)
+	const containerRef = useRef<HTMLSpanElement>(null)
+	const tooltipRef = useRef<HTMLSpanElement>(null)
+	const tooltipId = useId()
+
+	useEffect(() => {
+		if (!open) return
+		const handlePointerDown = (event: PointerEvent) => {
+			if (
+				event.target instanceof Node &&
+				containerRef.current?.contains(event.target)
+			) {
+				return
+			}
+			setOpen(false)
+		}
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === 'Escape') setOpen(false)
+		}
+		document.addEventListener('pointerdown', handlePointerDown)
+		document.addEventListener('keydown', handleKeyDown)
+		return () => {
+			document.removeEventListener('pointerdown', handlePointerDown)
+			document.removeEventListener('keydown', handleKeyDown)
+		}
+	}, [open])
+
+	useLayoutEffect(() => {
+		if (!open) return
+		const tooltip = tooltipRef.current
+		if (!tooltip) return
+		const rect = tooltip.getBoundingClientRect()
+		const viewportWidth = document.documentElement.clientWidth
+		if (rect.right > viewportWidth - TOOLTIP_VIEWPORT_MARGIN) {
+			setShift(viewportWidth - TOOLTIP_VIEWPORT_MARGIN - rect.right)
+		} else if (rect.left < TOOLTIP_VIEWPORT_MARGIN) {
+			setShift(TOOLTIP_VIEWPORT_MARGIN - rect.left)
+		}
+	}, [open])
+
+	const toggle = () => {
+		setShift(0)
+		setOpen((o) => !o)
+	}
+
+	return (
+		<span ref={containerRef} className="relative inline-flex">
+			<button
+				type="button"
+				onClick={toggle}
+				aria-label={`About ${label}`}
+				aria-expanded={open}
+				aria-describedby={open ? tooltipId : undefined}
+				className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-gray-400 text-xs font-semibold leading-none text-gray-600 hover:border-blue-500 hover:text-blue-600"
+			>
+				?
+			</button>
+			{open && (
+				<span
+					ref={tooltipRef}
+					id={tooltipId}
+					role="tooltip"
+					style={{ transform: `translateX(${shift}px)` }}
+					className={`absolute top-full z-10 mt-1 w-max max-w-[min(15rem,calc(100vw-2rem))] rounded-md bg-gray-900 px-3 py-2 text-sm font-normal text-white shadow-lg ${align === 'end' ? 'right-0' : 'left-0'
+						}`}
+				>
+					{text}
+				</span>
+			)}
+		</span>
 	)
 }

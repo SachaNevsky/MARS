@@ -1,49 +1,51 @@
+// frontend/src/shared/components/ui/icons.tsx
+
 import type { ComponentType } from 'react'
 import type { LucideProps } from 'lucide-react'
 import {
-  Activity,
-  ArrowLeft,
-  ArrowUp,
-  ArrowDown,
-  Boxes,
-  Brush,
-  Camera,
-  Check,
-  ChevronRight,
-  ChevronLeft,
-  Circle,
-  CupSoda,
-  Eye,
-  EyeOff,
-  Frame,
-  Hand,
-  LibraryBig,
-  LogOut,
-  MoveHorizontal,
-  Pencil,
-  Play,
-  RotateCcw,
-  Save,
-  Search,
-  Settings,
-  Shirt,
-  Square,
-  SwitchCamera,
-  Trash2,
-  Upload,
-  User,
-  UserPlus,
-  X,
+	Activity,
+	ArrowLeft,
+	ArrowUp,
+	ArrowDown,
+	Boxes,
+	Brush,
+	Camera,
+	Check,
+	ChevronDown,
+	ChevronRight,
+	ChevronLeft,
+	ChevronUp,
+	Circle,
+	CupSoda,
+	Eye,
+	EyeOff,
+	Frame,
+	Hand,
+	LibraryBig,
+	LogOut,
+	MoveHorizontal,
+	Pencil,
+	Play,
+	RotateCcw,
+	Save,
+	Search,
+	Settings,
+	Shirt,
+	Square,
+	SwitchCamera,
+	Trash2,
+	Upload,
+	User,
+	UserPlus,
+	X,
 } from 'lucide-react'
 
-// One size for every icon in the app. Buttons scale their text at `sm:`,
-// but the icons stay legible and tap-friendly at this size on mobile too.
 export const ICON_SIZE = 18
 
 function wrap(Base: ComponentType<LucideProps>) {
-  return function Icon({ size = ICON_SIZE, ...rest }: LucideProps) {
-    return <Base size={size} strokeWidth={2} aria-hidden {...rest} />
-  }
+	return function Icon({ size = ICON_SIZE, ...rest }: LucideProps) {
+		return <Base size={size} strokeWidth={2} aria-hidden {...rest} />
+	}
 }
 
 export const IconUpload = wrap(Upload)
@@ -67,11 +69,12 @@ export const IconCancel = wrap(X)
 export const IconBack = wrap(ArrowLeft)
 export const IconChevron = wrap(ChevronRight)
 export const IconChevronLeft = wrap(ChevronLeft)
+export const IconExpand = wrap(ChevronDown)
+export const IconCollapse = wrap(ChevronUp)
 export const IconSearch = wrap(Search)
 export const IconShowVideo = wrap(Eye)
 export const IconHideVideo = wrap(EyeOff)
 
-// Action icons.
 export const IconCup = wrap(CupSoda)
 export const IconShelf = wrap(LibraryBig)
 export const IconComb = wrap(Brush)

@@ -2,6 +2,8 @@
 
 import type { AnalysisSummary } from '@/types/models'
 
+export const DEGREES = '\u00b0'
+
 export interface RangeRow {
 	label: string
 	minKey: string
@@ -11,7 +13,7 @@ export interface RangeRow {
 
 export const RANGE_ROWS: RangeRow[] = [
 	{
-		label: 'Shoulder flexion',
+		label: 'Shoulder RoM',
 		minKey: 'shoulder flexion min deg',
 		maxKey: 'shoulder flexion max deg',
 		romKey: 'shoulder flexion rom deg',
@@ -55,17 +57,32 @@ export const COMPENSATION_FIELDS: SummaryField[] = [
 	{
 		key: 'trunk max angular displacement deg',
 		label: 'Max angular displacement',
-		unit: '°',
+		unit: DEGREES,
 	},
-	{ key: 'trunk angular rom deg', label: 'Angular range', unit: '°' },
+	{ key: 'trunk angular rom deg', label: 'Angular range', unit: DEGREES },
 	{ key: 'trunk angular movement units', label: 'Angular movement units' },
 ]
+
+/** The single headline metric shown per column in the simplified summary view. */
+export const SIMPLE_FIELDS = {
+	range: {
+		key: 'shoulder flexion max deg',
+		label: 'Max Shoulder RoM',
+		unit: DEGREES,
+	},
+	smoothness: { key: 'elbow movement units', label: 'Elbow movement units' },
+	compensation: {
+		key: 'trunk max angular displacement deg',
+		label: 'Max angular displacement',
+		unit: DEGREES,
+	},
+} satisfies Record<string, SummaryField>
 
 export const CHART_SERIES: SummaryField[] = [
 	...RANGE_ROWS.map((r) => ({
 		key: r.romKey,
 		label: `${r.label} range`,
-		unit: '°',
+		unit: DEGREES,
 	})),
 	...SMOOTHNESS_FIELDS,
 	...COMPENSATION_FIELDS,

@@ -1,12 +1,34 @@
+// frontend/src/app/AppLayout.tsx
+
 import { useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import {
+  Link,
+  matchPath,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom'
 import { useAppConfig, useCurrentUser, useLogout } from '@/features/auth/api'
 import {
   IconPatient,
   IconSettings,
   IconSignOut,
 } from '@/shared/components/ui/icons'
+
+const WIDE_CONTENT_PATHS = [
+  '/patients/:patientId',
+  '/patients/:patientId/assessment/new',
+  '/patients/:patientId/visits/:visitId',
+]
+
+function isWideContentPath(pathname: string): boolean {
+  return WIDE_CONTENT_PATHS.some((pattern) => {
+    const match = matchPath(pattern, pathname)
+    return match !== null && match.params.patientId !== 'new'
+  })
+}
 
 function SidebarLink({
   to,
@@ -41,8 +63,6 @@ export function AppLayout() {
   const { data: user } = useCurrentUser()
   const logout = useLogout()
   const navigate = useNavigate()
-
-  // Sidebar is a drawer on mobile (closed by default) and static on desktop.
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
 
@@ -55,9 +75,11 @@ export function AppLayout() {
   const { data: config } = useAppConfig()
   const authEnabled = config?.auth_enabled !== false
 
+  const { pathname } = useLocation()
+  const wideContent = isWideContentPath(pathname)
+
   return (
     <div className="flex h-screen bg-stone-100">
-      {/* Backdrop: only when the mobile drawer is open. */}
       {open && (
         <div
           className="fixed inset-0 z-30 bg-black/40 lg:hidden"
@@ -65,13 +87,10 @@ export function AppLayout() {
           aria-hidden
         />
       )}
-
-      {/* Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-gray-200 bg-white transition-transform lg:static lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'
           }`}
       >
-        {/* Logo */}
         <div className="flex items-center justify-between px-4 py-4">
           <Link to="/" onClick={close} className="flex items-center gap-2">
             <div className="h-8 w-8 rounded-md bg-blue-600" aria-hidden />
@@ -87,8 +106,6 @@ export function AppLayout() {
             ✕
           </button>
         </div>
-
-        {/* Nav */}
         <nav className="flex-1 space-y-1 px-3 py-2">
           <SidebarLink
             to="/"
@@ -103,8 +120,6 @@ export function AppLayout() {
             onNavigate={close}
           />
         </nav>
-
-        {/* User */}
         <div className="border-t border-gray-200 p-3">
           {authEnabled ? (
             <>
@@ -130,18 +145,13 @@ export function AppLayout() {
               </button>
             </>
           ) : (
-            // No account is in use, so a name and a sign-out button would
-            // both be misleading.
             <p className="rounded-md bg-amber-50 px-3 py-2 text-base font-medium text-amber-800">
               Authentication disabled
             </p>
           )}
         </div>
       </aside>
-
-      {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar: only place the menu button appears. */}
         <header className="flex items-center gap-3 border-b border-gray-200 bg-white px-4 py-3 lg:hidden">
           <button
             onClick={() => setOpen(true)}
@@ -155,8 +165,13 @@ export function AppLayout() {
           <span className="text-lg font-bold text-gray-900">MARS</span>
         </header>
 
-        <main className="flex-1 overflow-auto bg-stone-100 p-4 sm:p-6 lg:px-10 xl:pr-64">
-          <div className="mx-auto w-full max-w-5xl">
+        <main
+          className={`flex-1 overflow-auto bg-stone-100 p-4 sm:p-6 lg:px-10 ${wideContent ? 'min-[1840px]:pr-64' : 'xl:pr-64'
+            }`}
+        >
+          <div
+            className={`mx-auto w-full ${wideContent ? 'max-w-7xl' : 'max-w-5xl'}`}
+          >
             <Outlet />
           </div>
         </main>
