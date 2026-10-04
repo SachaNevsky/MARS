@@ -1,3 +1,5 @@
+// frontend/src/features/analyses/api.ts
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest, apiRequestBlob } from '@/shared/api/client'
 import type { Analysis } from '@/types/models'
@@ -22,7 +24,6 @@ function base(patientId: string, visitId: string): string {
 	return `/patients/${patientId}/visits/${visitId}/analyses`
 }
 
-// List a visit's analyses (newest first). Result is not loaded here.
 export function useVisitAnalyses(patientId: string, visitId: string) {
 	return useQuery({
 		queryKey: analysisKeys.forVisit(patientId, visitId),
@@ -30,7 +31,6 @@ export function useVisitAnalyses(patientId: string, visitId: string) {
 	})
 }
 
-// One analysis, with its result. Polls every 3s until terminal, then stops.
 export function useAnalysis(
 	patientId: string,
 	visitId: string,
@@ -113,7 +113,6 @@ export function useCreateAnalysisForVisit(patientId: string) {
 	})
 }
 
-// Fetch a kept video on demand (not on page load) and cache the blob URL.
 export function useAnalysisVideo(
 	patientId: string,
 	visitId: string,

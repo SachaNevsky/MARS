@@ -1,3 +1,5 @@
+// frontend/src/types/models.ts
+
 export interface User {
   id: string
   role: string

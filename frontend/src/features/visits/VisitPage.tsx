@@ -1,409 +1,403 @@
+// frontend/src/features/visits/VisitPage.tsx
+
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDeleteVisit, useVisit } from '@/features/visits/api'
 import {
-  useAnalysis,
-  useAnalysisVideo,
-  useDeleteAnalysis,
-  useVisitAnalyses,
+	useAnalysis,
+	useAnalysisVideo,
+	useDeleteAnalysis,
+	useVisitAnalyses,
 } from '@/features/analyses/api'
 import { actionLabel } from '@/features/visits/actions'
 import { ConfirmButton } from '@/shared/components/ConfirmButton'
 import { Button } from '@/shared/components/ui/Button'
 import {
-  IconAssessment,
-  IconBack,
-  IconCamera,
-  IconHideVideo,
-  IconShowVideo,
+	IconAssessment,
+	IconBack,
+	IconCamera,
+	IconHideVideo,
+	IconShowVideo,
 } from '@/shared/components/ui/icons'
 import { formatDate, formatDateTime } from '@/shared/format'
 import type { Analysis, AnalysisSummary, Visit } from '@/types/models'
 import {
-  COMPENSATION_FIELDS,
-  formatValue,
-  RANGE_ROWS,
-  SMOOTHNESS_FIELDS,
-  summaryValue,
-  type SummaryField,
+	COMPENSATION_FIELDS,
+	formatValue,
+	RANGE_ROWS,
+	SMOOTHNESS_FIELDS,
+	summaryValue,
+	type SummaryField,
 } from '@/features/visits/metrics'
 
 export function VisitPage() {
-  const { patientId, visitId } = useParams()
-  if (!patientId) return <p>Missing patient id.</p>
-  if (!visitId) return <NewAssessment patientId={patientId} />
-  return <VisitLoader patientId={patientId} visitId={visitId} />
+	const { patientId, visitId } = useParams()
+	if (!patientId) return <p>Missing patient id.</p>
+	if (!visitId) return <NewAssessment patientId={patientId} />
+	return <VisitLoader patientId={patientId} visitId={visitId} />
 }
 
-// New (draft) assessment: no visit row yet. The recording page creates the
-// visit when the first video is submitted.
 function NewAssessment({ patientId }: { patientId: string }) {
-  const today = new Date().toISOString().slice(0, 10)
+	const today = new Date().toISOString().slice(0, 10)
 
-  return (
-    <div className="space-y-4">
-      <BackLink patientId={patientId} />
-      <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
-        New Arm Movement Assessment
-      </h1>
-      <p className="text-base text-gray-500">{formatDate(today)}</p>
+	return (
+		<div className="space-y-4">
+			<BackLink patientId={patientId} />
+			<h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
+				New Arm Movement Assessment
+			</h1>
+			<p className="text-base text-gray-500">{formatDate(today)}</p>
 
-      <AddVideoCard patientId={patientId} />
-    </div>
-  )
+			<AddVideoCard patientId={patientId} />
+		</div>
+	)
 }
 
 function VisitLoader({
-  patientId,
-  visitId,
+	patientId,
+	visitId,
 }: {
-  patientId: string
-  visitId: string
+	patientId: string
+	visitId: string
 }) {
-  const visitQuery = useVisit(patientId, visitId)
-  if (visitQuery.isLoading) {
-    return <p className="text-base text-gray-500">Loading...</p>
-  }
-  if (visitQuery.isError || !visitQuery.data) {
-    return <p className="text-base text-red-600">Could not load visit.</p>
-  }
-  return <VisitEditor patientId={patientId} visit={visitQuery.data} />
+	const visitQuery = useVisit(patientId, visitId)
+	if (visitQuery.isLoading) {
+		return <p className="text-base text-gray-500">Loading...</p>
+	}
+	if (visitQuery.isError || !visitQuery.data) {
+		return <p className="text-base text-red-600">Could not load visit.</p>
+	}
+	return <VisitEditor patientId={patientId} visit={visitQuery.data} />
 }
 
 function VisitEditor({ patientId, visit }: { patientId: string; visit: Visit }) {
-  const navigate = useNavigate()
-  const deleteVisit = useDeleteVisit(patientId)
+	const navigate = useNavigate()
+	const deleteVisit = useDeleteVisit(patientId)
 
-  return (
-    <div className="space-y-4">
-      <BackLink patientId={patientId} />
+	return (
+		<div className="space-y-4">
+			<BackLink patientId={patientId} />
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
-          Visit · {formatDate(visit.date)}
-        </h1>
-        <ConfirmButton
-          label="Delete visit"
-          confirmLabel="Delete visit"
-          onConfirm={() =>
-            deleteVisit.mutate(visit.id, {
-              onSuccess: () => navigate(`/patients/${patientId}`),
-            })
-          }
-          pending={deleteVisit.isPending}
-          pendingLabel="Deleting..."
-        />
-      </div>
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+				<h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
+					Visit · {formatDate(visit.date)}
+				</h1>
+				<ConfirmButton
+					label="Delete visit"
+					confirmLabel="Delete visit"
+					onConfirm={() =>
+						deleteVisit.mutate(visit.id, {
+							onSuccess: () => navigate(`/patients/${patientId}`),
+						})
+					}
+					pending={deleteVisit.isPending}
+					pendingLabel="Deleting..."
+				/>
+			</div>
 
-      <p className="text-sm text-gray-500">
-        Created {formatDateTime(visit.created_at)}
-      </p>
+			<p className="text-sm text-gray-500">
+				Created {formatDateTime(visit.created_at)}
+			</p>
 
-      <hr className="border-gray-200" />
-      <AnalysisSection patientId={patientId} visitId={visit.id} />
-    </div>
-  )
+			<hr className="border-gray-200" />
+			<AnalysisSection patientId={patientId} visitId={visit.id} />
+		</div>
+	)
 }
 
 function BackLink({ patientId }: { patientId: string }) {
-  return (
-    <p>
-      <Link
-        to={`/patients/${patientId}`}
-        className="inline-flex items-center gap-2 text-base text-blue-700 hover:underline sm:text-lg"
-      >
-        <IconBack />
-        Back to patient
-      </Link>
-    </p>
-  )
+	return (
+		<p>
+			<Link
+				to={`/patients/${patientId}`}
+				className="inline-flex items-center gap-2 text-base text-blue-700 hover:underline sm:text-lg"
+			>
+				<IconBack />
+				Back to patient
+			</Link>
+		</p>
+	)
 }
-
-// --- Arm movement analysis ---
 
 function AnalysisSection({
-  patientId,
-  visitId,
+	patientId,
+	visitId,
 }: {
-  patientId: string
-  visitId: string
+	patientId: string
+	visitId: string
 }) {
-  const analysesQuery = useVisitAnalyses(patientId, visitId)
-  const analyses = analysesQuery.data ?? []
+	const analysesQuery = useVisitAnalyses(patientId, visitId)
+	const analyses = analysesQuery.data ?? []
 
-  return (
-    <div className="space-y-4">
-      <h2 className="text-lg font-semibold text-gray-900 sm:text-xl">
-        Arm Movement Analysis
-      </h2>
+	return (
+		<div className="space-y-4">
+			<h2 className="text-lg font-semibold text-gray-900 sm:text-xl">
+				Arm Movement Analysis
+			</h2>
 
-      <AddVideoCard patientId={patientId} visitId={visitId} />
+			<AddVideoCard patientId={patientId} visitId={visitId} />
 
-      {analyses.length === 0 ? (
-        <p className="text-base text-gray-500">
-          No analyses yet. Add a video above to start.
-        </p>
-      ) : (
-        <div className="space-y-3">
-          {analyses.map((a) => (
-            <AnalysisCard
-              key={a.id}
-              patientId={patientId}
-              visitId={visitId}
-              analysisId={a.id}
-              initial={a}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  )
+			{analyses.length === 0 ? (
+				<p className="text-base text-gray-500">
+					No analyses yet. Add a video above to start.
+				</p>
+			) : (
+				<div className="space-y-3">
+					{analyses.map((a) => (
+						<AnalysisCard
+							key={a.id}
+							patientId={patientId}
+							visitId={visitId}
+							analysisId={a.id}
+							initial={a}
+						/>
+					))}
+				</div>
+			)}
+		</div>
+	)
 }
 
-// Single entry point: the recording page handles both recording and uploading.
 function AddVideoCard({
-  patientId,
-  visitId,
+	patientId,
+	visitId,
 }: {
-  patientId: string
-  visitId?: string
+	patientId: string
+	visitId?: string
 }) {
-  const navigate = useNavigate()
+	const navigate = useNavigate()
 
-  return (
-    <section className="w-full space-y-4 rounded-lg border border-gray-200 bg-white p-4">
-      <h3 className="flex items-center gap-2 text-base font-semibold text-gray-900 sm:text-lg">
-        <IconAssessment />
-        New Assessment
-      </h3>
-      <Button
-        variant="primary"
-        icon={<IconCamera />}
-        onClick={() =>
-          navigate(
-            `/patients/${patientId}/assessment/record${visitId ? `?visitId=${visitId}` : ''
-            }`,
-          )
-        }
-        className="w-full py-4"
-      >
-        Record or upload
-      </Button>
-    </section>
-  )
+	return (
+		<section className="w-full space-y-4 rounded-lg border border-gray-200 bg-white p-4">
+			<h3 className="flex items-center gap-2 text-base font-semibold text-gray-900 sm:text-lg">
+				<IconAssessment />
+				New Assessment
+			</h3>
+			<Button
+				variant="primary"
+				icon={<IconCamera />}
+				onClick={() =>
+					navigate(
+						`/patients/${patientId}/assessment/record${visitId ? `?visitId=${visitId}` : ''
+						}`,
+					)
+				}
+				className="w-full py-4"
+			>
+				Record or upload
+			</Button>
+		</section>
+	)
 }
 
 function AnalysisCard({
-  patientId,
-  visitId,
-  analysisId,
-  initial,
+	patientId,
+	visitId,
+	analysisId,
+	initial,
 }: {
-  patientId: string
-  visitId: string
-  analysisId: string
-  initial: Analysis
+	patientId: string
+	visitId: string
+	analysisId: string
+	initial: Analysis
 }) {
-  const { data } = useAnalysis(patientId, visitId, analysisId)
-  const analysis = data ?? initial
-  const deleteAnalysis = useDeleteAnalysis(patientId, visitId)
+	const { data } = useAnalysis(patientId, visitId, analysisId)
+	const analysis = data ?? initial
+	const deleteAnalysis = useDeleteAnalysis(patientId, visitId)
 
-  return (
-    <div className="rounded-lg border border-gray-200 bg-white p-4">
-      <div className="mb-2 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <span className="flex items-center gap-2 text-base font-medium text-gray-900 sm:text-lg">
-            {actionLabel(analysis.action)} · {analysis.hand} · #{analysis.number}
-          </span>
-          <p className="text-sm text-gray-500">
-            {formatDateTime(analysis.created_at)}
-          </p>
-        </div>
-        <ConfirmButton
-          label="Delete"
-          confirmLabel="Delete analysis"
-          onConfirm={() => deleteAnalysis.mutate(analysis.id)}
-          pending={deleteAnalysis.isPending}
-          pendingLabel="Deleting..."
-        />
-      </div>
+	return (
+		<div className="rounded-lg border border-gray-200 bg-white p-4">
+			<div className="mb-2 flex items-start justify-between gap-3">
+				<div className="min-w-0">
+					<span className="flex items-center gap-2 text-base font-medium text-gray-900 sm:text-lg">
+						{actionLabel(analysis.action)} · {analysis.hand} · #{analysis.number}
+					</span>
+					<p className="text-sm text-gray-500">
+						{formatDateTime(analysis.created_at)}
+					</p>
+				</div>
+				<ConfirmButton
+					label="Delete"
+					confirmLabel="Delete analysis"
+					onConfirm={() => deleteAnalysis.mutate(analysis.id)}
+					pending={deleteAnalysis.isPending}
+					pendingLabel="Deleting..."
+				/>
+			</div>
 
-      <AnalysisBody analysis={analysis} />
+			<AnalysisBody analysis={analysis} />
 
-      {/* Only kept videos still exist on disk after processing. */}
-      {analysis.keep_video && analysis.status === 'complete' && (
-        <AnalysisVideo
-          patientId={patientId}
-          visitId={visitId}
-          analysisId={analysis.id}
-        />
-      )}
-    </div>
-  )
+			{analysis.keep_video && analysis.status === 'complete' && (
+				<AnalysisVideo
+					patientId={patientId}
+					visitId={visitId}
+					analysisId={analysis.id}
+				/>
+			)}
+		</div>
+	)
 }
 
 function AnalysisVideo({
-  patientId,
-  visitId,
-  analysisId,
+	patientId,
+	visitId,
+	analysisId,
 }: {
-  patientId: string
-  visitId: string
-  analysisId: string
+	patientId: string
+	visitId: string
+	analysisId: string
 }) {
-  // Only requested once the clinician asks for it, so the page isn't held up
-  // downloading videos nobody opened.
-  const [visible, setVisible] = useState(false)
-  const { data: url, isLoading, isError } = useAnalysisVideo(
-    patientId,
-    visitId,
-    analysisId,
-    visible,
-  )
+	const [visible, setVisible] = useState(false)
+	const { data: url, isLoading, isError } = useAnalysisVideo(
+		patientId,
+		visitId,
+		analysisId,
+		visible,
+	)
 
-  return (
-    <div className="mt-3 space-y-2">
-      <Button
-        variant="secondary"
-        icon={visible ? <IconHideVideo /> : <IconShowVideo />}
-        onClick={() => setVisible((v) => !v)}
-      >
-        {visible ? 'Hide video' : 'View video'}
-      </Button>
+	return (
+		<div className="mt-3 space-y-2">
+			<Button
+				variant="secondary"
+				icon={visible ? <IconHideVideo /> : <IconShowVideo />}
+				onClick={() => setVisible((v) => !v)}
+			>
+				{visible ? 'Hide video' : 'View video'}
+			</Button>
 
-      {visible && isLoading && (
-        <p className="text-base text-gray-500">Loading video...</p>
-      )}
-      {visible && isError && (
-        <p className="text-base text-red-600">Could not load the video.</p>
-      )}
-      {visible && url && (
-        <video
-          src={url}
-          controls
-          playsInline
-          preload="metadata"
-          className="block max-h-[45vh] w-full rounded-lg bg-black object-contain sm:max-h-[55vh]"
-        />
-      )}
-    </div>
-  )
+			{visible && isLoading && (
+				<p className="text-base text-gray-500">Loading video...</p>
+			)}
+			{visible && isError && (
+				<p className="text-base text-red-600">Could not load the video.</p>
+			)}
+			{visible && url && (
+				<video
+					src={url}
+					controls
+					playsInline
+					preload="metadata"
+					className="block max-h-[45vh] w-full rounded-lg bg-black object-contain sm:max-h-[55vh]"
+				/>
+			)}
+		</div>
+	)
 }
 
 function AnalysisBody({ analysis }: { analysis: Analysis }) {
-  if (analysis.status === 'queued' || analysis.status === 'processing') {
-    return (
-      <div className="flex items-center gap-2 text-base text-gray-600">
-        <span className="inline-block h-3 w-3 animate-pulse rounded-full bg-blue-500" />
-        Processing... (this can take a minute)
-      </div>
-    )
-  }
+	if (analysis.status === 'queued' || analysis.status === 'processing') {
+		return (
+			<div className="flex items-center gap-2 text-base text-gray-600">
+				<span className="inline-block h-3 w-3 animate-pulse rounded-full bg-blue-500" />
+				Processing... (this can take a minute)
+			</div>
+		)
+	}
 
-  if (analysis.status === 'failed') {
-    return (
-      <div className="rounded border border-red-200 bg-red-50 p-3 text-base text-red-700">
-        Analysis failed: {analysis.error_message ?? 'unknown error'}
-      </div>
-    )
-  }
+	if (analysis.status === 'failed') {
+		return (
+			<div className="rounded border border-red-200 bg-red-50 p-3 text-base text-red-700">
+				Analysis failed: {analysis.error_message ?? 'unknown error'}
+			</div>
+		)
+	}
 
-  return (
-    <AnalysisSummaryTables summary={analysis.result?.summary_json ?? null} />
-  )
+	return (
+		<AnalysisSummaryTables summary={analysis.result?.summary_json ?? null} />
+	)
 }
 
 function AnalysisSummaryTables({
-  summary,
+	summary,
 }: {
-  summary: AnalysisSummary | null
+	summary: AnalysisSummary | null
 }) {
-  if (!summary || Object.keys(summary).length === 0) {
-    return (
-      <p className="text-base text-gray-500">
-        No summary metrics for this analysis.
-      </p>
-    )
-  }
+	if (!summary || Object.keys(summary).length === 0) {
+		return (
+			<p className="text-base text-gray-500">
+				No summary metrics for this analysis.
+			</p>
+		)
+	}
 
-  return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-      <section className="lg:flex-1">
-        <h4 className="mb-1 text-base font-semibold text-gray-800">
-          Range of motion (°)
-        </h4>
-        <div className="overflow-x-auto pb-2">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-gray-600">
-                <th className="px-2 py-1 text-left font-medium">Measure</th>
-                <th className="px-2 py-1 text-right font-medium">Min</th>
-                <th className="px-2 py-1 text-right font-medium">Max</th>
-                <th className="px-2 py-1 text-right font-medium">Range</th>
-              </tr>
-            </thead>
-            <tbody>
-              {RANGE_ROWS.map((row) => (
-                <tr key={row.label} className="border-t border-gray-100">
-                  <td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
-                    {row.label}
-                  </td>
-                  {[row.minKey, row.maxKey, row.romKey].map((key) => (
-                    <td
-                      key={key}
-                      className="px-2 py-1 text-right tabular-nums"
-                    >
-                      {formatValue(summaryValue(summary, key))}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+	return (
+		<div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+			<section className="lg:flex-1">
+				<h4 className="mb-1 text-base font-semibold text-gray-800">
+					Range of motion (°)
+				</h4>
+				<div className="overflow-x-auto pb-2">
+					<table className="w-full text-sm">
+						<thead>
+							<tr className="text-gray-600">
+								<th className="px-2 py-1 text-left font-medium">Measure</th>
+								<th className="px-2 py-1 text-right font-medium">Min</th>
+								<th className="px-2 py-1 text-right font-medium">Max</th>
+								<th className="px-2 py-1 text-right font-medium">Range</th>
+							</tr>
+						</thead>
+						<tbody>
+							{RANGE_ROWS.map((row) => (
+								<tr key={row.label} className="border-t border-gray-100">
+									<td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
+										{row.label}
+									</td>
+									{[row.minKey, row.maxKey, row.romKey].map((key) => (
+										<td
+											key={key}
+											className="px-2 py-1 text-right tabular-nums"
+										>
+											{formatValue(summaryValue(summary, key))}
+										</td>
+									))}
+								</tr>
+							))}
+						</tbody>
+					</table>
+				</div>
+			</section>
 
-      <SummaryFieldTable
-        title="Smoothness"
-        fields={SMOOTHNESS_FIELDS}
-        summary={summary}
-      />
-      <SummaryFieldTable
-        title="Compensation (trunk motion)"
-        fields={COMPENSATION_FIELDS}
-        summary={summary}
-      />
-    </div>
-  )
+			<SummaryFieldTable
+				title="Smoothness"
+				fields={SMOOTHNESS_FIELDS}
+				summary={summary}
+			/>
+			<SummaryFieldTable
+				title="Compensation (trunk motion)"
+				fields={COMPENSATION_FIELDS}
+				summary={summary}
+			/>
+		</div>
+	)
 }
 
 function SummaryFieldTable({
-  title,
-  fields,
-  summary,
+	title,
+	fields,
+	summary,
 }: {
-  title: string
-  fields: SummaryField[]
-  summary: AnalysisSummary
+	title: string
+	fields: SummaryField[]
+	summary: AnalysisSummary
 }) {
-  return (
-    <section className="lg:flex-1">
-      <h4 className="mb-1 text-base font-semibold text-gray-800">{title}</h4>
-      <table className="w-full text-sm">
-        <tbody>
-          {fields.map((field) => (
-            <tr key={field.key} className="border-t border-gray-100">
-              <td className="px-2 py-1 pr-6 text-gray-700">
-                {field.label}
-                {field.unit ? ` (${field.unit})` : ''}
-              </td>
-              <td className="px-2 py-1 text-right tabular-nums">
-                {formatValue(summaryValue(summary, field.key))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
-  )
+	return (
+		<section className="lg:flex-1">
+			<h4 className="mb-1 text-base font-semibold text-gray-800">{title}</h4>
+			<table className="w-full text-sm">
+				<tbody>
+					{fields.map((field) => (
+						<tr key={field.key} className="border-t border-gray-100">
+							<td className="px-2 py-1 pr-6 text-gray-700">
+								{field.label}
+								{field.unit ? ` (${field.unit})` : ''}
+							</td>
+							<td className="px-2 py-1 text-right tabular-nums">
+								{formatValue(summaryValue(summary, field.key))}
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+		</section>
+	)
 }

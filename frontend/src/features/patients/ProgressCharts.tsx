@@ -1,396 +1,411 @@
-import { useMemo, useState, useRef } from 'react'
+// frontend/src/features/patients/ProgressCharts.tsx
+
+import { useMemo, useState, type ReactNode } from 'react'
 import {
-  CartesianGrid,
-  Legend,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
+	CartesianGrid,
+	Legend,
+	Line,
+	LineChart,
+	ReferenceLine,
+	ResponsiveContainer,
+	Tooltip,
+	XAxis,
+	YAxis,
 } from 'recharts'
 import { usePatientAnalyses } from '@/features/analyses/api'
 import { useVisits } from '@/features/visits/api'
 import { actionName } from '@/features/visits/actions'
 import { CHART_SERIES, summaryValue } from '@/features/visits/metrics'
 import { Button } from '@/shared/components/ui/Button'
-import {
-  IconCancel,
-  IconChevron,
-  IconChevronLeft,
-  IconSettings,
-} from '@/shared/components/ui/icons'
-import { formatDate } from '@/shared/format'
+import { IconCancel, IconSettings } from '@/shared/components/ui/icons'
+import { formatDate, formatDateTime } from '@/shared/format'
 import type { Analysis, Visit } from '@/types/models'
 
-const HAND_COLOUR: Record<string, string> = {
-  left: '#16a34a',
-  right: '#7e22ce',
-}
-
-/** How the x axis is built from a patient's analyses. */
+type Hand = 'left' | 'right'
+type HandFilter = 'both' | Hand
 type XMode = 'visit' | 'analysis'
-/** How several analyses of the same action collapse into one visit point. */
 type Aggregate = 'mean' | 'max'
 
+const HANDS: Hand[] = ['left', 'right']
+
+const HAND_COLOUR: Record<Hand, string> = {
+	left: '#16a34a',
+	right: '#7e22ce',
+}
+
+const HAND_LABEL: Record<Hand, string> = {
+	left: 'Left',
+	right: 'Right',
+}
+
+const SELECT_CLASS = 'w-full rounded border border-gray-300 px-3 py-2 text-base'
+const FIELD_CLASS = 'block min-w-0 text-base lg:flex-1'
+const FIELD_LABEL_CLASS = 'mb-1 block truncate font-medium text-gray-700'
+
 interface ChartPoint {
-  x: string
-  left: number | null
-  right: number | null
+	key: string
+	label: string
+	tooltipLabel: string
+	visitId: string
+	left: number | null
+	right: number | null
+}
+
+interface VisitStart {
+	key: string
+	value: number
 }
 
 function aggregateValues(values: number[], how: Aggregate): number | null {
-  if (values.length === 0) return null
-  if (how === 'max') return Math.max(...values)
-  return values.reduce((sum, v) => sum + v, 0) / values.length
+	if (values.length === 0) return null
+	if (how === 'max') return Math.max(...values)
+	return values.reduce((sum, v) => sum + v, 0) / values.length
+}
+
+function localDate(iso: string): string {
+	const date = new Date(iso)
+	const pad = (n: number) => String(n).padStart(2, '0')
+	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 function buildPoints(
-  analyses: Analysis[],
-  visits: Visit[],
-  seriesKey: string,
-  xMode: XMode,
-  aggregate: Aggregate,
+	analyses: Analysis[],
+	visits: Visit[],
+	seriesKey: string,
+	xMode: XMode,
+	aggregate: Aggregate,
 ): ChartPoint[] {
-  // Values come straight from the analysis script's summary metrics.
-  const valueOf = (analysis: Analysis): number | null =>
-    summaryValue(analysis.result?.summary_json, seriesKey)
+	const valueOf = (analysis: Analysis): number | null =>
+		summaryValue(analysis.result?.summary_json, seriesKey)
 
-  if (xMode === 'analysis') {
-    // Each analysis is its own point. Left and right land on different x
-    // values, so each series has gaps; the lines connect across them.
-    return analyses
-      .slice()
-      .sort((a, b) => a.created_at.localeCompare(b.created_at))
-      .map((analysis) => {
-        const value = valueOf(analysis)
-        return {
-          x: formatDate(analysis.created_at),
-          left: analysis.hand === 'left' ? value : null,
-          right: analysis.hand === 'right' ? value : null,
-        }
-      })
-  }
+	const visitById = new Map(visits.map((v) => [v.id, v]))
+	const visitOrder = (visitId: string): string => {
+		const visit = visitById.get(visitId)
+		return visit ? `${visit.date} ${visit.created_at}` : ''
+	}
 
-  const visitDate = new Map(visits.map((v) => [v.id, v.date]))
-  const byVisit = new Map<string, Analysis[]>()
-  for (const analysis of analyses) {
-    const existing = byVisit.get(analysis.visit_id) ?? []
-    existing.push(analysis)
-    byVisit.set(analysis.visit_id, existing)
-  }
+	if (xMode === 'analysis') {
+		return analyses
+			.slice()
+			.sort(
+				(a, b) =>
+					visitOrder(a.visit_id).localeCompare(visitOrder(b.visit_id)) ||
+					a.created_at.localeCompare(b.created_at),
+			)
+			.map((analysis) => {
+				const value = valueOf(analysis)
+				return {
+					key: analysis.id,
+					label: formatDate(localDate(analysis.created_at)),
+					tooltipLabel: formatDateTime(analysis.created_at),
+					visitId: analysis.visit_id,
+					left: analysis.hand === 'left' ? value : null,
+					right: analysis.hand === 'right' ? value : null,
+				}
+			})
+	}
 
-  return [...byVisit.entries()]
-    .sort(([a], [b]) =>
-      (visitDate.get(a) ?? '').localeCompare(visitDate.get(b) ?? ''),
-    )
-    .map(([visitId, group]) => {
-      const forHand = (hand: string) =>
-        aggregateValues(
-          group
-            .filter((a) => a.hand === hand)
-            .map(valueOf)
-            .filter((v): v is number => v !== null),
-          aggregate,
-        )
+	const byVisit = new Map<string, Analysis[]>()
+	for (const analysis of analyses) {
+		const existing = byVisit.get(analysis.visit_id) ?? []
+		existing.push(analysis)
+		byVisit.set(analysis.visit_id, existing)
+	}
 
-      return {
-        x: formatDate(visitDate.get(visitId) ?? ''),
-        left: forHand('left'),
-        right: forHand('right'),
-      }
-    })
+	return [...byVisit.entries()]
+		.sort(([a], [b]) => visitOrder(a).localeCompare(visitOrder(b)))
+		.map(([visitId, group]) => {
+			const forHand = (hand: Hand) =>
+				aggregateValues(
+					group
+						.filter((a) => a.hand === hand)
+						.map(valueOf)
+						.filter((v): v is number => v !== null),
+					aggregate,
+				)
+
+			const label = formatDate(visitById.get(visitId)?.date ?? '')
+			return {
+				key: visitId,
+				label,
+				tooltipLabel: label,
+				visitId,
+				left: forHand('left'),
+				right: forHand('right'),
+			}
+		})
+}
+
+function visitStarts(points: ChartPoint[], hands: Hand[]): VisitStart[] {
+	const seen = new Set<string>()
+	const starts: VisitStart[] = []
+	for (const point of points) {
+		if (seen.has(point.visitId)) continue
+		const values = hands
+			.map((hand) => point[hand])
+			.filter((v): v is number => v !== null)
+		if (values.length === 0) continue
+		seen.add(point.visitId)
+		starts.push({ key: point.key, value: Math.max(...values) })
+	}
+	return starts
+}
+
+function belowAxis(points: ChartPoint[], hands: Hand[]): number {
+	const values = points
+		.flatMap((point) => hands.map((hand) => point[hand]))
+		.filter((v): v is number => v !== null)
+	const low = Math.min(0, ...values)
+	const high = Math.max(0, ...values)
+	return low - (high - low + 1) * 2
 }
 
 export function ProgressCharts({ patientId }: { patientId: string }) {
-  const analysesQuery = usePatientAnalyses(patientId)
-  const visitsQuery = useVisits(patientId)
+	const analysesQuery = usePatientAnalyses(patientId)
+	const visitsQuery = useVisits(patientId)
 
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [seriesKey, setSeriesKey] = useState(CHART_SERIES[0].key)
-  const [xMode, setXMode] = useState<XMode>('visit')
-  const [aggregate, setAggregate] = useState<Aggregate>('mean')
-  const [hands, setHands] = useState<string[]>(['left', 'right'])
-  const [hiddenActions, setHiddenActions] = useState<string[]>([])
-  const stripRef = useRef<HTMLDivElement>(null)
+	const [settingsOpen, setSettingsOpen] = useState(false)
+	const [selectedAction, setSelectedAction] = useState<string | null>(null)
+	const [seriesKey, setSeriesKey] = useState(CHART_SERIES[0].key)
+	const [xMode, setXMode] = useState<XMode>('visit')
+	const [aggregate, setAggregate] = useState<Aggregate>('mean')
+	const [handFilter, setHandFilter] = useState<HandFilter>('both')
 
-  const scrollByCard = (direction: -1 | 1) => {
-    const strip = stripRef.current
-    if (!strip) return
-    const card = strip.firstElementChild as HTMLElement | null
-    const step = card ? card.offsetWidth + 16 : strip.clientWidth
-    strip.scrollBy({ left: direction * step, behavior: 'smooth' })
-  }
+	const completed = useMemo(
+		() =>
+			(analysesQuery.data ?? []).filter(
+				(a) => a.status === 'complete' && a.result,
+			),
+		[analysesQuery.data],
+	)
 
-  const series = CHART_SERIES.find((s) => s.key === seriesKey)
-  // Movement units and zero crossings are counts, not angles.
-  const axisLabel = series?.unit === '°' ? 'Degrees' : 'Count'
+	const actions = useMemo(
+		() => [...new Set(completed.map((a) => a.action))].sort(),
+		[completed],
+	)
 
-  const completed = useMemo(
-    () =>
-      (analysesQuery.data ?? []).filter(
-        (a) => a.status === 'complete' && a.result,
-      ),
-    [analysesQuery.data],
-  )
+	const action =
+		selectedAction !== null && actions.includes(selectedAction)
+			? selectedAction
+			: (actions[0] ?? null)
 
-  const actions = useMemo(
-    () => [...new Set(completed.map((a) => a.action))].sort(),
-    [completed],
-  )
+	const points = useMemo(
+		() =>
+			action === null
+				? []
+				: buildPoints(
+					completed.filter((a) => a.action === action),
+					visitsQuery.data ?? [],
+					seriesKey,
+					xMode,
+					aggregate,
+				),
+		[completed, action, visitsQuery.data, seriesKey, xMode, aggregate],
+	)
 
-  const visibleActions = actions.filter((a) => !hiddenActions.includes(a))
+	const pointByKey = useMemo(
+		() => new Map(points.map((p) => [p.key, p])),
+		[points],
+	)
 
-  const toggle = (list: string[], value: string): string[] =>
-    list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
+	const visibleHands = handFilter === 'both' ? HANDS : [handFilter]
+	const starts = visitStarts(points, visibleHands)
+	const floor = belowAxis(points, visibleHands)
 
-  if (analysesQuery.isLoading) {
-    return <p className="text-base text-gray-500">Loading results...</p>
-  }
-  if (completed.length === 0) {
-    return (
-      <p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-base text-gray-400">
-        No completed analyses yet.
-      </p>
-    )
-  }
+	const series = CHART_SERIES.find((s) => s.key === seriesKey)
+	const axisLabel = series
+		? `${series.label}${series.unit ? ` (${series.unit})` : ''}`
+		: ''
 
-  return (
-    <div className="relative">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-base text-gray-500">{series?.label}</p>
-        <Button
-          variant="secondary"
-          icon={settingsOpen ? <IconCancel /> : <IconSettings />}
-          onClick={() => setSettingsOpen((s) => !s)}
-        >
-          {settingsOpen ? 'Close' : 'Chart options'}
-        </Button>
-      </div>
+	if (analysesQuery.isLoading) {
+		return <p className="text-base text-gray-500">Loading results...</p>
+	}
+	if (completed.length === 0 || action === null) {
+		return (
+			<p className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-base text-gray-400">
+				No completed analyses yet.
+			</p>
+		)
+	}
 
-      {/* Horizontal strip: three charts on large screens, one on mobile,
-          with the next peeking to show there is more. */}
-      <div
-        ref={stripRef}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4"
-      >
-        {visibleActions.map((action) => {
-          const points = buildPoints(
-            completed.filter((a) => a.action === action),
-            visitsQuery.data ?? [],
-            seriesKey,
-            xMode,
-            aggregate,
-          )
+	return (
+		<div className="space-y-4">
+			<div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
+				<div className="flex items-end gap-3 lg:contents">
+					<label className="block min-w-0 flex-1 text-base">
+						<span className={FIELD_LABEL_CLASS}>Action</span>
+						<select
+							value={action}
+							onChange={(e) => setSelectedAction(e.target.value)}
+							className={SELECT_CLASS}
+						>
+							{actions.map((a) => (
+								<option key={a} value={a}>
+									{actionName(a)}
+								</option>
+							))}
+						</select>
+					</label>
+					<Button
+						variant="secondary"
+						className="lg:hidden"
+						icon={settingsOpen ? <IconCancel /> : <IconSettings />}
+						onClick={() => setSettingsOpen((s) => !s)}
+					>
+						{settingsOpen ? 'Close' : 'Options'}
+					</Button>
+				</div>
 
-          return (
-            <div
-              key={action}
-              className="w-[85%] shrink-0 snap-start rounded-lg border border-gray-200 bg-white p-3 lg:w-[31%]"
-            >
-              <h3 className="mb-2 truncate text-base font-medium text-gray-900">
-                {actionName(action)}
-              </h3>
-              <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={points}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                    <XAxis dataKey="x" tick={{ fontSize: 12 }} />
-                    <YAxis
-                      tick={{ fontSize: 12 }}
-                      width={36}
-                      label={{
-                        value: axisLabel,
-                        angle: -90,
-                        position: 'insideLeft',
-                        dx: 0,
-                        style: { fontSize: 12, textAnchor: 'middle' },
-                      }}
-                    />
-                    <Tooltip
-                      formatter={(value) =>
-                        typeof value === 'number' ? value.toFixed(2) : value
-                      }
-                    />
-                    <Legend />
-                    {hands.includes('left') && (
-                      <Line
-                        type="monotone"
-                        dataKey="left"
-                        name="Left"
-                        stroke={HAND_COLOUR.left}
-                        strokeWidth={2}
-                        connectNulls
-                      />
-                    )}
-                    {hands.includes('right') && (
-                      <Line
-                        type="monotone"
-                        dataKey="right"
-                        name="Right"
-                        stroke={HAND_COLOUR.right}
-                        strokeWidth={2}
-                        connectNulls
-                      />
-                    )}
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
-          )
-        })}
-      </div>
+				<div
+					className={`${settingsOpen ? 'grid' : 'hidden'} gap-4 rounded-lg border border-gray-200 p-4 lg:contents`}
+				>
+					<ChartSettings
+						seriesKey={seriesKey}
+						setSeriesKey={setSeriesKey}
+						xMode={xMode}
+						setXMode={setXMode}
+						aggregate={aggregate}
+						setAggregate={setAggregate}
+						handFilter={handFilter}
+						setHandFilter={setHandFilter}
+					/>
+				</div>
+			</div>
 
-      {visibleActions.length > 1 && (
-        <div className="flex justify-between">
-          <Button
-            variant="secondary"
-            onClick={() => scrollByCard(-1)}
-            aria-label="Previous chart"
-            className="py-1"
-          >
-            <IconChevronLeft />
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => scrollByCard(1)}
-            aria-label="Next chart"
-            className="py-1"
-          >
-            <IconChevron />
-          </Button>
-        </div>
-      )}
-
-      {settingsOpen && (
-        <ChartSettings
-          seriesKey={seriesKey}
-          setSeriesKey={setSeriesKey}
-          xMode={xMode}
-          setXMode={setXMode}
-          aggregate={aggregate}
-          setAggregate={setAggregate}
-          hands={hands}
-          onToggleHand={(hand) => setHands((h) => toggle(h, hand))}
-          actions={actions}
-          hiddenActions={hiddenActions}
-          onToggleAction={(action) =>
-            setHiddenActions((h) => toggle(h, action))
-          }
-        />
-      )}
-    </div>
-  )
+			<div className="h-64 sm:h-72 lg:h-96">
+				<ResponsiveContainer width="100%" height="100%">
+					<LineChart data={points}>
+						<CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+						<XAxis
+							dataKey="key"
+							tick={{ fontSize: 12 }}
+							tickFormatter={(key: string) => pointByKey.get(key)?.label ?? ''}
+						/>
+						<YAxis
+							tick={{ fontSize: 12 }}
+							width={56}
+							label={{
+								value: axisLabel,
+								angle: -90,
+								position: 'insideLeft',
+								style: { fontSize: 12, textAnchor: 'middle' },
+							}}
+						/>
+						<Tooltip
+							labelFormatter={(label: ReactNode) =>
+								typeof label === 'string'
+									? (pointByKey.get(label)?.tooltipLabel ?? label)
+									: label
+							}
+							formatter={(value) =>
+								typeof value === 'number' ? value.toFixed(2) : value
+							}
+						/>
+						<Legend />
+						{starts.map((start) => (
+							<ReferenceLine
+								key={start.key}
+								segment={[
+									{ x: start.key, y: start.value },
+									{ x: start.key, y: floor },
+								]}
+								stroke="#6b7280"
+								strokeDasharray="2 4"
+								ifOverflow="hidden"
+							/>
+						))}
+						{visibleHands.map((hand) => (
+							<Line
+								key={hand}
+								type="monotone"
+								dataKey={hand}
+								name={HAND_LABEL[hand]}
+								stroke={HAND_COLOUR[hand]}
+								strokeWidth={2}
+								connectNulls
+							/>
+						))}
+					</LineChart>
+				</ResponsiveContainer>
+			</div>
+		</div>
+	)
 }
 
 function ChartSettings({
-  seriesKey,
-  setSeriesKey,
-  xMode,
-  setXMode,
-  aggregate,
-  setAggregate,
-  hands,
-  onToggleHand,
-  actions,
-  hiddenActions,
-  onToggleAction,
+	seriesKey,
+	setSeriesKey,
+	xMode,
+	setXMode,
+	aggregate,
+	setAggregate,
+	handFilter,
+	setHandFilter,
 }: {
-  seriesKey: string
-  setSeriesKey: (v: string) => void
-  xMode: XMode
-  setXMode: (v: XMode) => void
-  aggregate: Aggregate
-  setAggregate: (v: Aggregate) => void
-  hands: string[]
-  onToggleHand: (hand: string) => void
-  actions: string[]
-  hiddenActions: string[]
-  onToggleAction: (action: string) => void
+	seriesKey: string
+	setSeriesKey: (v: string) => void
+	xMode: XMode
+	setXMode: (v: XMode) => void
+	aggregate: Aggregate
+	setAggregate: (v: Aggregate) => void
+	handFilter: HandFilter
+	setHandFilter: (v: HandFilter) => void
 }) {
-  const selectClass =
-    'w-full rounded border border-gray-300 px-3 py-2 text-base'
+	return (
+		<>
+			<label className={FIELD_CLASS}>
+				<span className={FIELD_LABEL_CLASS}>Metric</span>
+				<select
+					value={seriesKey}
+					onChange={(e) => setSeriesKey(e.target.value)}
+					className={SELECT_CLASS}
+				>
+					{CHART_SERIES.map((s) => (
+						<option key={s.key} value={s.key}>
+							{s.label}
+						</option>
+					))}
+				</select>
+			</label>
 
-  return (
-    // Sits in the page margin on large screens; inline above the charts on
-    // smaller ones, where there is no margin to use.
-    <div className="mt-4 space-y-4 rounded-lg border border-gray-200 bg-white p-4 xl:absolute xl:left-full xl:top-0 xl:mt-0 xl:w-60 xl:shadow-lg">
-      <label className="block text-base">
-        <span className="mb-1 block font-medium text-gray-700">Metric</span>
-        <select
-          value={seriesKey}
-          onChange={(e) => setSeriesKey(e.target.value)}
-          className={selectClass}
-        >
-          {CHART_SERIES.map((s) => (
-            <option key={s.key} value={s.key}>
-              {s.label}
-            </option>
-          ))}
-        </select>
-      </label>
+			<label className={FIELD_CLASS}>
+				<span className={FIELD_LABEL_CLASS}>X axis</span>
+				<select
+					value={xMode}
+					onChange={(e) => setXMode(e.target.value as XMode)}
+					className={SELECT_CLASS}
+				>
+					<option value="visit">Per visit</option>
+					<option value="analysis">Per analysis</option>
+				</select>
+			</label>
 
-      <label className="block text-base">
-        <span className="mb-1 block font-medium text-gray-700">X axis</span>
-        <select
-          value={xMode}
-          onChange={(e) => setXMode(e.target.value as XMode)}
-          className={selectClass}
-        >
-          <option value="visit">Per visit</option>
-          <option value="analysis">Per analysis</option>
-        </select>
-      </label>
+			{xMode === 'visit' && (
+				<label className={FIELD_CLASS}>
+					<span className={FIELD_LABEL_CLASS}>Combine repeats by</span>
+					<select
+						value={aggregate}
+						onChange={(e) => setAggregate(e.target.value as Aggregate)}
+						className={SELECT_CLASS}
+					>
+						<option value="mean">Average</option>
+						<option value="max">Highest</option>
+					</select>
+				</label>
+			)}
 
-      {xMode === 'visit' && (
-        <label className="block text-base">
-          <span className="mb-1 block font-medium text-gray-700">
-            Combine repeats by
-          </span>
-          <select
-            value={aggregate}
-            onChange={(e) => setAggregate(e.target.value as Aggregate)}
-            className={selectClass}
-          >
-            <option value="mean">Average</option>
-            <option value="max">Highest</option>
-          </select>
-        </label>
-      )}
-
-      <fieldset className="space-y-1">
-        <legend className="mb-1 text-base font-medium text-gray-700">
-          Hands
-        </legend>
-        {['left', 'right'].map((hand) => (
-          <label key={hand} className="flex items-center gap-2 text-base">
-            <input
-              type="checkbox"
-              checked={hands.includes(hand)}
-              onChange={() => onToggleHand(hand)}
-              className="h-4 w-4"
-            />
-            <span className="capitalize text-gray-700">{hand}</span>
-          </label>
-        ))}
-      </fieldset>
-
-      <fieldset className="space-y-1">
-        <legend className="mb-1 text-base font-medium text-gray-700">
-          Actions
-        </legend>
-        {actions.map((action) => (
-          <label key={action} className="flex items-center gap-2 text-base">
-            <input
-              type="checkbox"
-              checked={!hiddenActions.includes(action)}
-              onChange={() => onToggleAction(action)}
-              className="h-4 w-4"
-            />
-            <span className="text-gray-700">{actionName(action)}</span>
-          </label>
-        ))}
-      </fieldset>
-    </div>
-  )
+			<label className={FIELD_CLASS}>
+				<span className={FIELD_LABEL_CLASS}>Hand</span>
+				<select
+					value={handFilter}
+					onChange={(e) => setHandFilter(e.target.value as HandFilter)}
+					className={SELECT_CLASS}
+				>
+					<option value="both">Both hands</option>
+					<option value="left">Left</option>
+					<option value="right">Right</option>
+				</select>
+			</label>
+		</>
+	)
 }

@@ -1,3 +1,5 @@
+// frontend/src/features/patients/api.ts
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '@/shared/api/client'
 import type { Patient } from '@/types/models'
