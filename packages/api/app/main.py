@@ -1,10 +1,12 @@
+# packages/api/app/main.py
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.database import get_db
-from app.routers import analyses, auth, patients, visits
+from app.routers import analyses, auth, exports, patients, visits
 
 from shared.config import settings
 from app.routers import config
@@ -32,6 +34,7 @@ app.include_router(visits.router)
 app.include_router(analyses.router)
 app.include_router(analyses.patient_analyses_router)
 app.include_router(config.router)
+app.include_router(exports.router)
 
 @app.get("/health")
 def health() -> dict[str, str]:

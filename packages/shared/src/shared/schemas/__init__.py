@@ -1,5 +1,8 @@
+# packages/shared/src/shared/schemas/__init__.py
+
 from shared.schemas.analysis import AnalysisRead, ResultRead
 from shared.schemas.auth import UserRead
+from shared.schemas.export import ExportRequest
 from shared.schemas.patient import (
     PatientCreate,
     PatientRead,
@@ -13,6 +16,7 @@ from shared.schemas.visit import (
 
 __all__ = [
     "AnalysisRead",
+    "ExportRequest",
     "PatientCreate",
     "PatientRead",
     "PatientUpdate",

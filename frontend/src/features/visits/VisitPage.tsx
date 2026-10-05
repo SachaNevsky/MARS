@@ -18,6 +18,7 @@ import {
 	IconCamera,
 	IconCollapse,
 	IconExpand,
+	IconExport,
 	IconHideVideo,
 	IconShowVideo,
 } from '@/shared/components/ui/icons'
@@ -90,17 +91,28 @@ function VisitEditor({ patientId, visit }: { patientId: string; visit: Visit }) 
 				<h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
 					Visit · {formatDate(visit.date)}
 				</h1>
-				<ConfirmButton
-					label="Delete visit"
-					confirmLabel="Delete visit"
-					onConfirm={() =>
-						deleteVisit.mutate(visit.id, {
-							onSuccess: () => navigate(`/patients/${patientId}`),
-						})
-					}
-					pending={deleteVisit.isPending}
-					pendingLabel="Deleting..."
-				/>
+				<div className="flex flex-wrap items-center gap-2">
+					<Button
+						variant="primary"
+						icon={<IconExport />}
+						onClick={() =>
+							navigate(`/patients/${patientId}/export?visitId=${visit.id}`)
+						}
+					>
+						Export visit data
+					</Button>
+					<ConfirmButton
+						label="Delete visit"
+						confirmLabel="Delete visit"
+						onConfirm={() =>
+							deleteVisit.mutate(visit.id, {
+								onSuccess: () => navigate(`/patients/${patientId}`),
+							})
+						}
+						pending={deleteVisit.isPending}
+						pendingLabel="Deleting..."
+					/>
+				</div>
 			</div>
 
 			<p className="text-sm text-gray-500">

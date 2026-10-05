@@ -11,6 +11,7 @@ import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { VisitPage } from '@/features/visits/VisitPage'
 import { RecordPage } from '@/features/visits/RecordPage'
+import { ExportPage } from '@/features/export/ExportPage'
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -29,6 +30,7 @@ export const router = createBrowserRouter([
       { path: '/patients/:patientId/visits/:visitId', element: <VisitPage /> },
       { path: '/settings', element: <SettingsPage /> },
       { path: '/patients/:patientId/assessment/record', element: <RecordPage /> },
+      { path: '/patients/:patientId/export', element: <ExportPage /> },
     ],
   },
 ])

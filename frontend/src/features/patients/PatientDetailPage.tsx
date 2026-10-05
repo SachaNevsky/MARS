@@ -9,6 +9,7 @@ import {
 	IconBack,
 	IconChevron,
 	IconEdit,
+	IconExport,
 	IconPatient,
 } from '@/shared/components/ui/icons'
 import { calculateAge, formatDate, fullName } from '@/shared/format'
@@ -64,11 +65,29 @@ function PatientDetailView({ patient }: { patient: Patient }) {
 						{age !== null ? `${age} years` : '-'} · DOB{' '}
 						{formatDate(patient.date_of_birth)}
 					</p>
-					<Link to={`/patients/${patient.id}/edit`}>
-						<Button className="mt-2" icon={<IconEdit />}>
-							Edit details
-						</Button>
-					</Link>
+					<div className="mt-2 flex flex-wrap gap-2">
+						<Link to={`/patients/${patient.id}/edit`}>
+							<Button icon={<IconEdit />}>Edit details</Button>
+						</Link>
+						<div className="sm:hidden">
+							<Button
+								variant="secondary"
+								icon={<IconExport />}
+								onClick={() => navigate(`/patients/${patient.id}/export`)}
+							>
+								Export patient data
+							</Button>
+						</div>
+					</div>
+				</div>
+				<div className="hidden shrink-0 sm:block">
+					<Button
+						variant="primary"
+						icon={<IconExport />}
+						onClick={() => navigate(`/patients/${patient.id}/export`)}
+					>
+						Export patient data
+					</Button>
 				</div>
 			</div>
 

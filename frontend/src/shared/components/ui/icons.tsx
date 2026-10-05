@@ -19,6 +19,7 @@ import {
 	CupSoda,
 	Eye,
 	EyeOff,
+	FileDown,
 	Frame,
 	Hand,
 	LibraryBig,
@@ -71,6 +72,7 @@ export const IconChevron = wrap(ChevronRight)
 export const IconChevronLeft = wrap(ChevronLeft)
 export const IconExpand = wrap(ChevronDown)
 export const IconCollapse = wrap(ChevronUp)
+export const IconExport = wrap(FileDown)
 export const IconSearch = wrap(Search)
 export const IconShowVideo = wrap(Eye)
 export const IconHideVideo = wrap(EyeOff)
