@@ -23,9 +23,9 @@ from shared.database import AsyncSessionLocal
 from shared.models import Analysis, Patient, Result, User, Visit
 
 PARTICIPANT_CODE = "DEMO-001"
-FIRST_NAME = "Eleanor"
-LAST_NAME = "Hayes"
-DATE_OF_BIRTH = date(1956, 3, 14)
+FIRST_NAME = "John"
+LAST_NAME = "Doe"
+DATE_OF_BIRTH = date(1970, 1, 1)
 WARD = "Stroke Rehabilitation"
 
 VISIT_DAYS_AGO = [21, 18, 16, 13, 11, 8, 5, 2]

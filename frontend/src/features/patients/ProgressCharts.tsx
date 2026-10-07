@@ -19,6 +19,7 @@ import {
 	chartSeriesFor,
 	metricsForAction,
 	summaryValue,
+	type Better,
 	type SummaryField,
 } from '@/features/visits/metrics'
 import { Button } from '@/shared/components/ui/Button'
@@ -29,7 +30,8 @@ import type { Analysis, Visit } from '@/types/models'
 type Hand = 'left' | 'right'
 type HandFilter = 'both' | Hand
 type XMode = 'visit' | 'analysis'
-type Aggregate = 'mean' | 'max'
+type Aggregate = 'mean' | 'best'
+type Combine = 'mean' | 'max' | 'min'
 type TimeScale = 'linear' | 'scaled'
 
 const HANDS: Hand[] = ['left', 'right']
@@ -64,9 +66,10 @@ interface VisitStart {
 	value: number
 }
 
-function aggregateValues(values: number[], how: Aggregate): number | null {
+function aggregateValues(values: number[], how: Combine): number | null {
 	if (values.length === 0) return null
 	if (how === 'max') return Math.max(...values)
+	if (how === 'min') return Math.min(...values)
 	return values.reduce((sum, v) => sum + v, 0) / values.length
 }
 
@@ -124,7 +127,7 @@ function buildPoints(
 	visits: Visit[],
 	seriesKey: string,
 	xMode: XMode,
-	aggregate: Aggregate,
+	combine: Combine,
 ): ChartPoint[] {
 	const valueOf = (analysis: Analysis): number | null =>
 		summaryValue(analysis.result?.summary_json, seriesKey)
@@ -176,7 +179,7 @@ function buildPoints(
 						.filter((a) => a.hand === hand)
 						.map(valueOf)
 						.filter((v): v is number => v !== null),
-					aggregate,
+					combine,
 				)
 
 			const visitDate = visitById.get(visitId)?.date ?? ''
@@ -259,6 +262,13 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 	const series =
 		seriesOptions.find((s) => s.key === seriesKey) ?? seriesOptions[0] ?? null
 	const activeSeriesKey = series?.key ?? ''
+	const better = series?.better
+	const combine: Combine =
+		aggregate === 'best' && better
+			? better === 'higher'
+				? 'max'
+				: 'min'
+			: 'mean'
 
 	const points = useMemo(
 		() =>
@@ -269,9 +279,9 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 					visitsQuery.data ?? [],
 					activeSeriesKey,
 					xMode,
-					aggregate,
+					combine,
 				),
-		[completed, action, visitsQuery.data, activeSeriesKey, xMode, aggregate],
+		[completed, action, visitsQuery.data, activeSeriesKey, xMode, combine],
 	)
 
 	const pointByKey = useMemo(
@@ -339,6 +349,7 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 					<ChartSettings
 						seriesOptions={seriesOptions}
 						seriesKey={activeSeriesKey}
+						better={better}
 						setSeriesKey={setSeriesKey}
 						xMode={xMode}
 						setXMode={setXMode}
@@ -458,6 +469,7 @@ function ChartSettings({
 	setXMode,
 	aggregate,
 	setAggregate,
+	better,
 	handFilter,
 	setHandFilter,
 }: {
@@ -468,6 +480,7 @@ function ChartSettings({
 	setXMode: (v: XMode) => void
 	aggregate: Aggregate
 	setAggregate: (v: Aggregate) => void
+	better: Better | undefined
 	handFilter: HandFilter
 	setHandFilter: (v: HandFilter) => void
 }) {
@@ -504,12 +517,17 @@ function ChartSettings({
 				<label className={FIELD_CLASS}>
 					<span className={FIELD_LABEL_CLASS}>Combine repeats by</span>
 					<select
-						value={aggregate}
+						value={better ? aggregate : 'mean'}
+						disabled={!better}
 						onChange={(e) => setAggregate(e.target.value as Aggregate)}
-						className={SELECT_CLASS}
+						className={`${SELECT_CLASS} disabled:bg-gray-100 disabled:text-gray-500`}
 					>
 						<option value="mean">Average</option>
-						<option value="max">Highest</option>
+						{better && (
+							<option value="best">
+								Best ({better === 'higher' ? 'highest' : 'lowest'})
+							</option>
+						)}
 					</select>
 				</label>
 			)}

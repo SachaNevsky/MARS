@@ -38,53 +38,66 @@ export const RANGE_ROWS: RangeRow[] = [
 	ELBOW_FLEXION_RANGE,
 ]
 
+export type Better = 'higher' | 'lower'
+
 export interface SummaryField {
 	key: string
 	label: string
 	unit?: string
+	better?: Better
 }
 
 const WRIST_MOVEMENT_UNITS: SummaryField = {
 	key: 'wrist movement units',
 	label: 'Wrist movement units',
+	better: 'lower',
 }
 const WRIST_ZERO_CROSSINGS: SummaryField = {
 	key: 'wrist acc zero crossings',
 	label: 'Wrist acceleration zero crossings',
+	better: 'lower',
 }
 const WRIST_SPARC: SummaryField = {
 	key: 'wrist sparc',
 	label: 'Wrist smoothness (SPARC)',
+	better: 'higher',
 }
 const ELBOW_MOVEMENT_UNITS: SummaryField = {
 	key: 'elbow movement units',
 	label: 'Elbow movement units',
+	better: 'lower',
 }
 const ELBOW_ZERO_CROSSINGS: SummaryField = {
 	key: 'elbow angular acc zero crossings',
 	label: 'Elbow angular acceleration zero crossings',
+	better: 'lower',
 }
 const TRUNK_MAX_DISPLACEMENT: SummaryField = {
 	key: 'trunk max displacement norm',
 	label: 'Max linear displacement',
+	better: 'lower',
 }
 const TRUNK_LINEAR_MOVEMENT_UNITS: SummaryField = {
 	key: 'trunk linear movement units',
 	label: 'Linear movement units',
+	better: 'lower',
 }
 const TRUNK_MAX_INCLINATION_CHANGE: SummaryField = {
 	key: 'trunk max angular displacement deg',
 	label: 'Maximum trunk inclination change',
 	unit: DEGREES,
+	better: 'lower',
 }
 const TRUNK_ANGULAR_RANGE: SummaryField = {
 	key: 'trunk angular rom deg',
 	label: 'Angular range',
 	unit: DEGREES,
+	better: 'lower',
 }
 const TRUNK_ANGULAR_MOVEMENT_UNITS: SummaryField = {
 	key: 'trunk angular movement units',
 	label: 'Angular movement units',
+	better: 'lower',
 }
 const TRUNK_ANGULAR_SPARC: SummaryField = {
 	key: 'trunk angular sparc',
@@ -94,6 +107,7 @@ const PEAK_ELBOW_ANGULAR_VELOCITY: SummaryField = {
 	key: 'peak elbow angular velocity deg_s',
 	label: 'Peak elbow angular velocity',
 	unit: `${DEGREES}/s`,
+	better: 'higher',
 }
 
 export const SMOOTHNESS_FIELDS: SummaryField[] = [
@@ -126,7 +140,12 @@ export interface MetricSet {
 }
 
 export function rangeField(row: RangeRow): SummaryField {
-	return { key: row.romKey, label: `${row.label} range`, unit: DEGREES }
+	return {
+		key: row.romKey,
+		label: `${row.label} range`,
+		unit: DEGREES,
+		better: 'higher',
+	}
 }
 
 export function rangeMinField(row: RangeRow): SummaryField {
@@ -146,7 +165,7 @@ const ALL_METRICS: MetricSet = {
 	},
 	simple: {
 		range: rangeField(SHOULDER_FLEXION_RANGE),
-		smoothness: ELBOW_MOVEMENT_UNITS,
+		smoothness: WRIST_MOVEMENT_UNITS,
 		compensation: TRUNK_MAX_INCLINATION_CHANGE,
 	},
 }

@@ -19,9 +19,7 @@ class Result(Base, TimestampMixin):
     analysis_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("analyses.id"), unique=True, nullable=False
     )
-    kinematics_json: Mapped[dict[str, Any]] = mapped_column(
-        JSONB, nullable=False
-    )
+    kinematics_json: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
     summary_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
 
     analysis: Mapped["Analysis"] = relationship(back_populates="result")
