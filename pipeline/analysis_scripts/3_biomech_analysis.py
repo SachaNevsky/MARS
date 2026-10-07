@@ -141,10 +141,14 @@ SUMMARY_NAMES = [
     # Wrist
     "wrist acc zero crossings",
     "wrist movement units",
+    "wrist sparc",
 
     # Elbow movement smoothness
     "elbow angular acc zero crossings",
     "elbow movement units",
+
+    # Elbow speed
+    "peak elbow angular velocity deg_s",
 
     # Trunk linear
     "trunk max displacement norm",
@@ -156,6 +160,7 @@ SUMMARY_NAMES = [
     "trunk angular rom deg",
     "trunk angular movement units",
     "trunk angular mu threshold deg_s",
+    "trunk angular sparc",
 
     # Shoulder flexion
     "shoulder flexion min deg",
@@ -521,6 +526,7 @@ def write_excel(out_dir: Path, sheets: Dict[str, pd.DataFrame], filename: str) -
 
     return out_path
 
+
 def write_results_json(
     out_dir: Path,
     sheets: Dict[str, pd.DataFrame],
@@ -744,6 +750,7 @@ def robust_median_point(P: np.ndarray) -> np.ndarray:
         out[j] = np.median(col) if col.size else np.nan
 
     return out
+
 
 TASK_HAND_OVERRIDE: str | None = None
 
@@ -1086,6 +1093,99 @@ def detect_movement_units(
     }
 
 
+def compute_sparc(
+    speed: np.ndarray,
+    fs: float,
+    max_cutoff_freq_hz: float = 10.0,
+    amplitude_threshold: float = 0.05,
+    padlevel: int = 4,
+) -> float:
+    """Compute spectral arc length (SPARC) from a speed profile.
+
+    SPARC is calculated from the normalised Fourier magnitude spectrum of
+    the speed signal. Smoother movements have SPARC values closer to zero;
+    more negative values indicate a less smooth / more spectrally complex
+    movement.
+
+    Parameters
+    ----------
+    speed : np.ndarray
+        One-dimensional speed profile. The absolute scale does not affect
+        SPARC because the magnitude spectrum is normalised by its DC value.
+    fs : float
+        Sampling frequency in Hz.
+    max_cutoff_freq_hz : float
+        Maximum frequency considered when estimating the spectral arc.
+        Default = 10 Hz, constrained to the Nyquist frequency.
+    amplitude_threshold : float
+        Normalised spectral-amplitude threshold used to identify the
+        effective frequency support. Default = 0.05.
+    padlevel : int
+        Additional powers of two used for zero-padding the FFT.
+
+    Returns
+    -------
+    float
+        SPARC value. Values closer to zero are smoother; more negative
+        values indicate less smooth movement. Returns NaN for degenerate
+        signals.
+    """
+    x = np.asarray(speed, dtype=float).ravel()
+    x = x[np.isfinite(x)]
+
+    if x.size < 3 or not np.isfinite(fs) or fs <= 0:
+        return np.nan
+
+    # A constant/zero speed profile has no meaningful spectral shape.
+    if np.nanmax(np.abs(x)) <= np.finfo(float).eps:
+        return np.nan
+
+    nfft = int(2 ** (np.ceil(np.log2(x.size)) + int(padlevel)))
+    spectrum = np.abs(np.fft.rfft(x, n=nfft))
+    freqs = np.fft.rfftfreq(nfft, d=1.0 / fs)
+
+    # Standard SPARC normalisation uses the zero-frequency magnitude.
+    dc = spectrum[0]
+    if not np.isfinite(dc) or dc <= np.finfo(float).eps:
+        # Fallback for an unusual near-zero-mean speed profile.
+        dc = np.nanmax(spectrum)
+    if not np.isfinite(dc) or dc <= np.finfo(float).eps:
+        return np.nan
+
+    spectrum = spectrum / dc
+
+    max_freq = min(float(max_cutoff_freq_hz), 0.5 * float(fs))
+    in_band = freqs <= max_freq
+    freqs_band = freqs[in_band]
+    spectrum_band = spectrum[in_band]
+
+    above = np.where(spectrum_band >= float(amplitude_threshold))[0]
+    if above.size < 2:
+        return np.nan
+
+    # Use the highest frequency whose normalised magnitude remains above
+    # the threshold, capped by max_cutoff_freq_hz.
+    last_idx = int(above[-1])
+    freqs_sel = freqs_band[: last_idx + 1]
+    spectrum_sel = spectrum_band[: last_idx + 1]
+
+    if freqs_sel.size < 2 or freqs_sel[-1] <= 0:
+        return np.nan
+
+    # Normalise frequency to [0, 1] so the result does not depend directly
+    # on the selected cutoff frequency.
+    freq_norm = freqs_sel / freqs_sel[-1]
+
+    arc = np.sum(
+        np.sqrt(
+            np.diff(freq_norm) ** 2
+            + np.diff(spectrum_sel) ** 2
+        )
+    )
+
+    return -float(arc)
+
+
 def compute_trunk_angle_to_horizontal(
     trunk_base: np.ndarray,
     trunk_top: np.ndarray,
@@ -1159,6 +1259,11 @@ def compute_kinematics_for_segment(
     ASSUMED_FOREARM_LENGTH_MM = 300.0
     MU_LINEAR_THRESHOLD_MM_S = 20.0
     MU_MIN_PEAK_INTERVAL_S = 0.150
+
+    # SPARC settings. At 30 Hz, a 10-Hz upper cutoff remains below Nyquist.
+    SPARC_MAX_CUTOFF_FREQ_HZ = 10.0
+    SPARC_AMPLITUDE_THRESHOLD = 0.05
+    SPARC_PADLEVEL = 4
 
     # Wrist speed is expressed in forearm lengths / second
     WRIST_MU_THRESHOLD_NORM = (
@@ -1434,6 +1539,12 @@ def compute_kinematics_for_segment(
         dt,
     )
 
+    # Whole-trial peak magnitude for now. When movement-phase segmentation
+    # is added, this can be restricted to the reaching phase to match Murphy.
+    elbow_peak_angular_velocity = np.nanmax(
+        np.abs(elbow_angular_velocity)
+    )
+
     elbow_angular_acceleration = np.gradient(
         elbow_angular_velocity,
         dt,
@@ -1488,6 +1599,14 @@ def compute_kinematics_for_segment(
     )
 
     wrist_movement_units = wrist_mu["count"]
+
+    wrist_sparc = compute_sparc(
+        speed=wrist_speed,
+        fs=fs,
+        max_cutoff_freq_hz=SPARC_MAX_CUTOFF_FREQ_HZ,
+        amplitude_threshold=SPARC_AMPLITUDE_THRESHOLD,
+        padlevel=SPARC_PADLEVEL,
+    )
 
     # =============================================================================
     # Elbow linear speed
@@ -1675,6 +1794,14 @@ def compute_kinematics_for_segment(
 
         trunk_angular_movement_units = 0
 
+    trunk_angular_sparc = compute_sparc(
+        speed=trunk_angular_speed,
+        fs=fs,
+        max_cutoff_freq_hz=SPARC_MAX_CUTOFF_FREQ_HZ,
+        amplitude_threshold=SPARC_AMPLITUDE_THRESHOLD,
+        padlevel=SPARC_PADLEVEL,
+    )
+
     # =============================================================================
     # Shoulder kinematics
     # =============================================================================
@@ -1800,55 +1927,42 @@ def compute_kinematics_for_segment(
     # Scalar summary output
     # =============================================================================
 
-    # =============================================================================
-    # Scalar summary output
-    # =============================================================================
-
     summary_values = [
-        # -------------------------------------------------------------------------
         # Wrist
-        # -------------------------------------------------------------------------
         wrist_acc_zero_crossings,
         wrist_movement_units,
+        wrist_sparc,
 
-        # -------------------------------------------------------------------------
         # Elbow movement smoothness
-        # -------------------------------------------------------------------------
         elbow_angular_acc_zero_crossings,
         elbow_movement_units,
 
-        # -------------------------------------------------------------------------
+        # Elbow speed
+        elbow_peak_angular_velocity,
+
         # Trunk linear
-        # -------------------------------------------------------------------------
         trunk_max_displacement,
         trunk_linear_movement_units,
         trunk_linear_mu_threshold,
 
-        # -------------------------------------------------------------------------
         # Trunk angular
-        # -------------------------------------------------------------------------
         trunk_max_angular_displacement,
         trunk_angular_rom,
         trunk_angular_movement_units,
         trunk_angular_mu_threshold_deg_s,
+        trunk_angular_sparc,
 
-        # -------------------------------------------------------------------------
         # Shoulder flexion
-        # -------------------------------------------------------------------------
         shoulder_flexion_min,
         shoulder_flexion_max,
         shoulder_flexion_rom,
 
-        # -------------------------------------------------------------------------
         # Shoulder abduction
-        # -------------------------------------------------------------------------
         shoulder_abduction_min,
         shoulder_abduction_max,
         shoulder_abduction_rom,
 
-        # -------------------------------------------------------------------------
         # Elbow flexion
-        # -------------------------------------------------------------------------
         elbow_flexion_min,
         elbow_flexion_max,
         elbow_flexion_rom,
@@ -1955,6 +2069,7 @@ def run_kinematics_for_trial(
         summary_df=summary_df,
         filename="mmc_kinematics_norm.json",
     )
+    logging.info(f"wrote {json_path}")
 
     raw_sheets["Summary"] = summary_df
 
@@ -1966,7 +2081,6 @@ def run_kinematics_for_trial(
 
     logging.info(f"✅ wrote {norm_path}")
     logging.info(f"✅ wrote {raw_path}")
-    logging.info(f"✅ wrote {json_path}")
 
 
 # =============================================================================

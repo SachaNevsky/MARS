@@ -40,8 +40,6 @@ ALLOWED_ACTIONS = {
     "shoulder_abduction",
     "elbow_flexion",
     "elbow_extension",
-    "wrist_flexion",
-    "wrist_extension",
 }
 ALLOWED_HANDS = {"left", "right"}
 
