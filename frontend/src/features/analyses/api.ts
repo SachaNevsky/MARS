@@ -30,6 +30,8 @@ export function useVisitAnalyses(patientId: string, visitId: string) {
 	return useQuery({
 		queryKey: analysisKeys.forVisit(patientId, visitId),
 		queryFn: () => apiRequest<Analysis[]>(base(patientId, visitId)),
+		refetchInterval: (query) =>
+			query.state.data?.some((a) => !TERMINAL.has(a.status)) ? 5000 : false,
 	})
 }
 

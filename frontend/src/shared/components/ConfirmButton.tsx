@@ -1,3 +1,5 @@
+// frontend/src/shared/components/ConfirmButton.tsx
+
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/shared/components/ui/Button'
@@ -9,7 +11,6 @@ interface ConfirmButtonProps {
   confirmLabel?: string
   pending?: boolean
   pendingLabel?: string
-  /** Defaults to a bin, since this button is destructive by design. */
   icon?: ReactNode
 }
 

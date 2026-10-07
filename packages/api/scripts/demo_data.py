@@ -1,8 +1,8 @@
 """Seed a demo patient with back-dated visits and completed analyses.
 
 Usage:
-    uv run --env-file .env python packages/api/scripts/seed_demo_data.py
-    uv run --env-file .env python packages/api/scripts/seed_demo_data.py --reset
+    uv run --env-file .env python packages/api/scripts/demo_data.py
+    uv run --env-file .env python packages/api/scripts/demo_data.py --reset
 """
 
 import argparse
@@ -29,7 +29,17 @@ DATE_OF_BIRTH = date(1970, 1, 1)
 WARD = "Stroke Rehabilitation"
 
 VISIT_DAYS_AGO = [21, 18, 16, 13, 11, 8, 5, 2]
-EXTRA_ACTIONS = ("elbow_extension", "shoulder_extension")
+ROM_ACTIONS = (
+    "shoulder_flexion",
+    "shoulder_extension",
+    "shoulder_abduction",
+    "elbow_flexion",
+    "elbow_extension",
+)
+ROTATING_FUNCTIONAL_ACTIONS = ("reach_shelf", "pick_up_cup", "comb_hair")
+FUNCTIONAL_ACTIONS = frozenset({"drink_cup", *ROTATING_FUNCTIONAL_ACTIONS})
+FATIGUED_VISITS = frozenset({5})
+FATIGUED_TAG = "Fatigued"
 HANDS = ("left", "right")
 
 MAX_GAP_CLOSED = 0.7
@@ -81,6 +91,46 @@ COUNT_KEYS = {
 }
 
 
+POST_INTERVENTION_GAIN = 0.08
+FATIGUED_GAIN = 0.02
+POST_REPEATS = 2
+
+
+@dataclass(frozen=True)
+class Intervention:
+    """An intervention done mid-session, and the actions re-assessed after it."""
+
+    tag: str
+    note: str
+    targets: tuple[str, ...]
+
+
+INTERVENTIONS = (
+    Intervention(
+        "KTape",
+        "KTape applied over the anterior deltoid.",
+        ("drink_cup", "shoulder_flexion"),
+    ),
+    Intervention(
+        "Stretching",
+        "10 minutes of shoulder and elbow stretching.",
+        ("drink_cup", "elbow_extension"),
+    ),
+)
+
+
+@dataclass(frozen=True)
+class Block:
+    """A run of assessments of one action, repeated for both hands."""
+
+    action: str
+    repeats: int
+    phase: str
+    tags: tuple[str, ...]
+    notes: str
+    progress: float
+
+
 @dataclass(frozen=True)
 class Baseline:
     """Unaffected (left) hand reference values for one action."""
@@ -101,6 +151,44 @@ class MotionProfile:
     duration_s: float
 
 
+DRINK_CUP_VALUES: dict[str, float] = {
+    "elbow movement units": 15.0,
+    "wrist movement units": 8.0,
+    "wrist acc zero crossings": 24.0,
+    "elbow angular acc zero crossings": 22.0,
+    "trunk linear movement units": 5.0,
+    "trunk angular movement units": 4.0,
+    "trunk max displacement norm": 0.0564,
+    "trunk angular rom deg": 5.3281,
+    "trunk max angular displacement deg": 3.0958,
+    "trunk linear mu threshold": 0.1220,
+    "trunk angular mu threshold deg_s": 6.9896,
+    "wrist sparc": -1.82,
+    "trunk angular sparc": -2.61,
+}
+
+ELBOW_EXTENSION_VALUES: dict[str, float] = {
+    "elbow movement units": 5.0,
+    "wrist movement units": 3.0,
+    "wrist acc zero crossings": 21.0,
+    "elbow angular acc zero crossings": 18.0,
+    "trunk linear movement units": 0.0,
+    "trunk angular movement units": 0.0,
+    "trunk max displacement norm": 0.0416,
+    "trunk angular rom deg": 2.7611,
+    "trunk max angular displacement deg": 1.4227,
+    "trunk linear mu threshold": 0.1247,
+    "trunk angular mu threshold deg_s": 7.1427,
+    "wrist sparc": -1.64,
+    "trunk angular sparc": -2.38,
+}
+
+
+def scaled(values: dict[str, float], factors: dict[str, float]) -> dict[str, float]:
+    """Copy of `values` with some metrics multiplied by a factor."""
+    return {key: value * factors.get(key, 1.0) for key, value in values.items()}
+
+
 LEFT_BASELINES: dict[str, Baseline] = {
     "drink_cup": Baseline(
         ranges={
@@ -108,21 +196,7 @@ LEFT_BASELINES: dict[str, Baseline] = {
             "shoulder abduction": (-18.4251, 19.8747),
             "elbow flexion": (39.3212, 138.2734),
         },
-        values={
-            "elbow movement units": 15.0,
-            "wrist movement units": 8.0,
-            "wrist acc zero crossings": 24.0,
-            "elbow angular acc zero crossings": 22.0,
-            "trunk linear movement units": 5.0,
-            "trunk angular movement units": 4.0,
-            "trunk max displacement norm": 0.0564,
-            "trunk angular rom deg": 5.3281,
-            "trunk max angular displacement deg": 3.0958,
-            "trunk linear mu threshold": 0.1220,
-            "trunk angular mu threshold deg_s": 6.9896,
-            "wrist sparc": -1.82,
-            "trunk angular sparc": -2.61,
-        },
+        values=DRINK_CUP_VALUES,
     ),
     "elbow_extension": Baseline(
         ranges={
@@ -130,21 +204,7 @@ LEFT_BASELINES: dict[str, Baseline] = {
             "shoulder abduction": (20.4404, 49.8000),
             "elbow flexion": (13.9318, 145.0),
         },
-        values={
-            "elbow movement units": 5.0,
-            "wrist movement units": 3.0,
-            "wrist acc zero crossings": 21.0,
-            "elbow angular acc zero crossings": 18.0,
-            "trunk linear movement units": 0.0,
-            "trunk angular movement units": 0.0,
-            "trunk max displacement norm": 0.0416,
-            "trunk angular rom deg": 2.7611,
-            "trunk max angular displacement deg": 1.4227,
-            "trunk linear mu threshold": 0.1247,
-            "trunk angular mu threshold deg_s": 7.1427,
-            "wrist sparc": -1.64,
-            "trunk angular sparc": -2.38,
-        },
+        values=ELBOW_EXTENSION_VALUES,
     ),
     "shoulder_extension": Baseline(
         ranges={
@@ -170,6 +230,101 @@ LEFT_BASELINES: dict[str, Baseline] = {
     ),
 }
 
+LEFT_BASELINES.update(
+    {
+        "reach_shelf": Baseline(
+            ranges={
+                "shoulder flexion": (0.5, 108.0),
+                "shoulder abduction": (-12.0, 28.0),
+                "elbow flexion": (22.0, 118.0),
+            },
+            values=scaled(
+                DRINK_CUP_VALUES,
+                {
+                    "wrist movement units": 1.25,
+                    "elbow movement units": 1.2,
+                    "trunk max displacement norm": 1.4,
+                    "trunk max angular displacement deg": 1.5,
+                    "trunk angular rom deg": 1.4,
+                },
+            ),
+        ),
+        "pick_up_cup": Baseline(
+            ranges={
+                "shoulder flexion": (-2.0, 38.0),
+                "shoulder abduction": (-14.0, 18.0),
+                "elbow flexion": (42.0, 112.0),
+            },
+            values=scaled(
+                DRINK_CUP_VALUES,
+                {
+                    "wrist movement units": 0.85,
+                    "elbow movement units": 0.9,
+                    "trunk max displacement norm": 0.9,
+                },
+            ),
+        ),
+        "comb_hair": Baseline(
+            ranges={
+                "shoulder flexion": (2.0, 96.0),
+                "shoulder abduction": (5.0, 92.0),
+                "elbow flexion": (32.0, 142.0),
+            },
+            values=scaled(
+                DRINK_CUP_VALUES,
+                {
+                    "wrist movement units": 1.4,
+                    "elbow movement units": 1.3,
+                    "wrist acc zero crossings": 1.3,
+                    "trunk max angular displacement deg": 1.3,
+                    "trunk angular rom deg": 1.3,
+                },
+            ),
+        ),
+        "shoulder_flexion": Baseline(
+            ranges={
+                "shoulder flexion": (-4.0, 148.0),
+                "shoulder abduction": (-8.0, 24.0),
+                "elbow flexion": (9.0, 32.0),
+            },
+            values=scaled(
+                ELBOW_EXTENSION_VALUES,
+                {
+                    "trunk max displacement norm": 1.6,
+                    "trunk max angular displacement deg": 2.2,
+                    "trunk angular rom deg": 2.0,
+                },
+            ),
+        ),
+        "shoulder_abduction": Baseline(
+            ranges={
+                "shoulder flexion": (-6.0, 28.0),
+                "shoulder abduction": (2.0, 146.0),
+                "elbow flexion": (10.0, 30.0),
+            },
+            values=scaled(
+                ELBOW_EXTENSION_VALUES,
+                {
+                    "trunk max displacement norm": 1.7,
+                    "trunk max angular displacement deg": 2.4,
+                    "trunk angular rom deg": 2.2,
+                },
+            ),
+        ),
+        "elbow_flexion": Baseline(
+            ranges={
+                "shoulder flexion": (-3.0, 22.0),
+                "shoulder abduction": (4.0, 26.0),
+                "elbow flexion": (12.0, 142.0),
+            },
+            values=scaled(
+                ELBOW_EXTENSION_VALUES,
+                {"trunk max angular displacement deg": 0.9},
+            ),
+        ),
+    }
+)
+
 MOTION_PROFILES: dict[str, MotionProfile] = {
     "drink_cup": MotionProfile(frozenset(JOINTS), 4.0),
     "elbow_extension": MotionProfile(
@@ -178,6 +333,16 @@ MOTION_PROFILES: dict[str, MotionProfile] = {
     "shoulder_extension": MotionProfile(
         frozenset({"shoulder abduction", "elbow flexion"}), 3.0
     ),
+    "shoulder_flexion": MotionProfile(frozenset({"shoulder flexion"}), 3.5),
+    "shoulder_abduction": MotionProfile(frozenset({"shoulder abduction"}), 3.5),
+    "elbow_flexion": MotionProfile(frozenset({"elbow flexion"}), 3.0),
+    "reach_shelf": MotionProfile(
+        frozenset({"shoulder flexion", "shoulder abduction"}), 4.5
+    ),
+    "pick_up_cup": MotionProfile(
+        frozenset({"shoulder flexion", "shoulder abduction"}), 3.5
+    ),
+    "comb_hair": MotionProfile(frozenset(JOINTS), 5.0),
 }
 
 
@@ -349,13 +514,50 @@ def build_kinematics(
     return rows
 
 
-def visit_actions(visit_index: int) -> list[str]:
-    extras = [
-        [EXTRA_ACTIONS[0]],
-        [EXTRA_ACTIONS[1]],
-        list(EXTRA_ACTIONS),
-    ][visit_index % 3]
-    return ["drink_cup", *extras]
+def session_plan(
+    visit_index: int, visit_count: int, rng: random.Random
+) -> list[Block]:
+    """The assessments done in one visit, in order: pre blocks, then post blocks."""
+    closed = gap_closed(visit_index, visit_count)
+    intervention = INTERVENTIONS[visit_index % len(INTERVENTIONS)]
+    functional = ROTATING_FUNCTIONAL_ACTIONS[
+        visit_index % len(ROTATING_FUNCTIONAL_ACTIONS)
+    ]
+
+    blocks = [
+        Block(
+            action=action,
+            repeats=(
+                rng.randint(2, 3) if action in FUNCTIONAL_ACTIONS else rng.randint(1, 2)
+            ),
+            phase="pre",
+            tags=(),
+            notes="",
+            progress=closed,
+        )
+        for action in ("drink_cup", functional, *ROM_ACTIONS)
+    ]
+
+    fatigued = visit_index in FATIGUED_VISITS
+    tags = (intervention.tag, FATIGUED_TAG) if fatigued else (intervention.tag,)
+    notes = (
+        f"{intervention.note} Patient reported feeling tired."
+        if fatigued
+        else intervention.note
+    )
+    gain = FATIGUED_GAIN if fatigued else POST_INTERVENTION_GAIN
+    blocks.extend(
+        Block(
+            action=action,
+            repeats=POST_REPEATS,
+            phase="post",
+            tags=tags,
+            notes=notes,
+            progress=min(closed + gain, 1.0),
+        )
+        for action in intervention.targets
+    )
+    return blocks
 
 
 def make_analysis(
@@ -366,6 +568,9 @@ def make_analysis(
     created: datetime,
     closed: float,
     rng: random.Random,
+    phase: str | None,
+    tags: list[str],
+    notes: str,
 ) -> Analysis:
     analysis_id = uuid.uuid4()
     summary = build_summary(action, hand, closed, rng)
@@ -386,6 +591,9 @@ def make_analysis(
         number=number,
         keep_video=False,
         status="complete",
+        phase=phase,
+        tags=list(tags),
+        notes=notes,
         error_message=None,
         completed_at=completed,
         created_at=created,
@@ -471,21 +679,33 @@ async def seed(reset: bool, clinician_email: str, seed_value: int) -> None:
             db.add(visit)
             await db.flush()
 
-            closed = gap_closed(index, len(VISIT_DAYS_AGO))
+            numbers: dict[tuple[str, str], int] = {}
             moment = start + timedelta(minutes=rng.randint(3, 8))
-            for action in visit_actions(index):
-                repeats = (
-                    rng.randint(2, 3) if action == "drink_cup" else rng.randint(1, 2)
-                )
+            current_phase = "pre"
+            for block in session_plan(index, len(VISIT_DAYS_AGO), rng):
+                if block.phase != current_phase:
+                    moment += timedelta(minutes=rng.randint(10, 20))
+                    current_phase = block.phase
                 for hand in HANDS:
-                    for number in range(1, repeats + 1):
+                    for _ in range(block.repeats):
+                        number = numbers.get((block.action, hand), 0) + 1
+                        numbers[(block.action, hand)] = number
                         db.add(
                             make_analysis(
-                                visit.id, action, hand, number, moment, closed, rng
+                                visit.id,
+                                block.action,
+                                hand,
+                                number,
+                                moment,
+                                block.progress,
+                                rng,
+                                phase=block.phase,
+                                tags=list(block.tags),
+                                notes=block.notes,
                             )
                         )
                         analysis_count += 1
-                        moment += timedelta(minutes=rng.randint(2, 5))
+                        moment += timedelta(minutes=rng.randint(1, 3))
 
         await db.commit()
         print(

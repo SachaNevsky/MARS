@@ -53,6 +53,7 @@ import {
 	type SummaryField,
 } from '@/features/visits/metrics'
 import { HelpButton, type TooltipAlign } from '@/shared/components/HelpButton'
+import { SessionChart } from '@/features/visits/SessionChart'
 
 const RANGE_TITLE = 'Range of motion'
 
@@ -179,6 +180,8 @@ function AnalysisSection({
 			</h2>
 
 			<AddVideoCard patientId={patientId} visitId={visitId} />
+
+			<SessionChart analyses={analyses} />
 
 			{analyses.length === 0 ? (
 				<p className="text-base text-gray-500">
