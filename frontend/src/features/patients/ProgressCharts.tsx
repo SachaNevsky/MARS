@@ -17,11 +17,13 @@ import { useVisits } from '@/features/visits/api'
 import { actionName } from '@/features/visits/actions'
 import {
 	chartSeriesFor,
+	helpLines,
 	metricsForAction,
 	summaryValue,
 	type Better,
 	type SummaryField,
 } from '@/features/visits/metrics'
+import { HelpButton } from '@/shared/components/HelpButton'
 import { Button } from '@/shared/components/ui/Button'
 import { IconCancel, IconSettings } from '@/shared/components/ui/icons'
 import { formatDate, formatDateTime } from '@/shared/format'
@@ -484,10 +486,20 @@ function ChartSettings({
 	handFilter: HandFilter
 	setHandFilter: (v: HandFilter) => void
 }) {
+	const selectedSeries = seriesOptions.find((s) => s.key === seriesKey)
+
 	return (
 		<>
 			<label className={FIELD_CLASS}>
-				<span className={FIELD_LABEL_CLASS}>Metric</span>
+				<span className="mb-1 flex items-center gap-2 font-medium text-gray-700">
+					<span className="truncate">Metric</span>
+					{selectedSeries?.help && (
+						<HelpButton
+							label={selectedSeries.label}
+							lines={helpLines(selectedSeries.help)}
+						/>
+					)}
+				</span>
 				<select
 					value={seriesKey}
 					onChange={(e) => setSeriesKey(e.target.value)}

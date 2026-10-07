@@ -1,6 +1,6 @@
 // frontend/src/features/visits/VisitPage.tsx
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDeleteVisit, useVisit } from '@/features/visits/api'
 import {
@@ -27,13 +27,18 @@ import type { Analysis, AnalysisSummary, Visit } from '@/types/models'
 import {
 	DEGREES,
 	FIELD_GROUPS,
+	GROUP_HELP,
+	RANGE_HELP,
 	formatValue,
+	helpLines,
 	metricsForAction,
 	summaryValue,
 	type FieldGroup,
+	type MetricHelp,
 	type RangeRow,
 	type SummaryField,
 } from '@/features/visits/metrics'
+import { HelpButton, type TooltipAlign } from '@/shared/components/HelpButton'
 
 const RANGE_TITLE = 'Range of motion'
 
@@ -390,6 +395,7 @@ function AnalysisSummaryTables({
 						simpleRange && (
 							<SummaryFieldTable
 								title={RANGE_TITLE}
+								help={RANGE_HELP}
 								fields={[simpleRange]}
 								summary={summary}
 								helpAlign={helpAlignAt(0)}
@@ -400,6 +406,7 @@ function AnalysisSummaryTables({
 					<SummaryFieldTable
 						key={column.group}
 						title={GROUP_TITLES[column.group]}
+						help={GROUP_HELP[column.group]}
 						fields={column.fields}
 						summary={summary}
 						helpAlign={helpAlignAt(columnOffset + index)}
@@ -433,6 +440,7 @@ function RangeTable({
 		<section className="lg:flex-1">
 			<SectionHeading
 				title={`${RANGE_TITLE} (${DEGREES})`}
+				help={RANGE_HELP}
 				helpAlign={helpAlign}
 			/>
 			<div className="overflow-x-auto pb-2">
@@ -451,9 +459,22 @@ function RangeTable({
 								<td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
 									{row.label}
 								</td>
-								{[row.minKey, row.maxKey, row.romKey].map((key) => (
-									<td key={key} className="px-2 py-1 text-right tabular-nums">
-										{formatValue(summaryValue(summary, key))}
+								{(
+									[
+										{ key: row.minKey, name: 'min', help: row.help.min },
+										{ key: row.maxKey, name: 'max', help: row.help.max },
+										{ key: row.romKey, name: 'range', help: row.help.range },
+									] satisfies { key: string; name: string; help: MetricHelp }[]
+								).map((cell) => (
+									<td key={cell.key} className="px-2 py-1 text-right tabular-nums">
+										<span className="inline-flex items-center justify-end gap-2">
+											{formatValue(summaryValue(summary, cell.key))}
+											<HelpButton
+												label={`${row.label} ${cell.name}`}
+												lines={helpLines(cell.help)}
+												align="end"
+											/>
+										</span>
 									</td>
 								))}
 							</tr>
@@ -467,25 +488,38 @@ function RangeTable({
 
 function SummaryFieldTable({
 	title,
+	help,
 	fields,
 	summary,
 	helpAlign = 'start',
 }: {
 	title: string
+	help: MetricHelp
 	fields: SummaryField[]
 	summary: AnalysisSummary
 	helpAlign?: TooltipAlign
 }) {
 	return (
 		<section className="lg:flex-1">
-			<SectionHeading title={title} helpAlign={helpAlign} />
+			<SectionHeading title={title} help={help} helpAlign={helpAlign} />
 			<table className="w-full text-sm">
 				<tbody>
 					{fields.map((field) => (
 						<tr key={field.key} className="border-t border-gray-100">
 							<td className="px-2 py-1 pr-6 text-gray-700">
-								{field.label}
-								{field.unit ? ` (${field.unit})` : ''}
+								<span className="inline-flex items-center gap-2">
+									<span>
+										{field.label}
+										{field.unit ? ` (${field.unit})` : ''}
+									</span>
+									{field.help && (
+										<HelpButton
+											label={field.label}
+											lines={helpLines(field.help)}
+											align={helpAlign}
+										/>
+									)}
+								</span>
 							</td>
 							<td className="px-2 py-1 text-right tabular-nums">
 								{formatValue(summaryValue(summary, field.key))}
@@ -498,104 +532,19 @@ function SummaryFieldTable({
 	)
 }
 
-type TooltipAlign = 'start' | 'end'
-
-const TOOLTIP_VIEWPORT_MARGIN = 16
-
 function SectionHeading({
 	title,
+	help,
 	helpAlign = 'start',
 }: {
 	title: string
+	help: MetricHelp
 	helpAlign?: TooltipAlign
 }) {
 	return (
 		<h4 className="mb-2 flex items-center gap-2 text-base font-semibold text-gray-800">
 			{title}
-			<HelpButton label={title} text={title} align={helpAlign} />
+			<HelpButton label={title} lines={helpLines(help)} align={helpAlign} />
 		</h4>
-	)
-}
-
-function HelpButton({
-	label,
-	text,
-	align = 'start',
-}: {
-	label: string
-	text: string
-	align?: TooltipAlign
-}) {
-	const [open, setOpen] = useState(false)
-	const [shift, setShift] = useState(0)
-	const containerRef = useRef<HTMLSpanElement>(null)
-	const tooltipRef = useRef<HTMLSpanElement>(null)
-	const tooltipId = useId()
-
-	useEffect(() => {
-		if (!open) return
-		const handlePointerDown = (event: PointerEvent) => {
-			if (
-				event.target instanceof Node &&
-				containerRef.current?.contains(event.target)
-			) {
-				return
-			}
-			setOpen(false)
-		}
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === 'Escape') setOpen(false)
-		}
-		document.addEventListener('pointerdown', handlePointerDown)
-		document.addEventListener('keydown', handleKeyDown)
-		return () => {
-			document.removeEventListener('pointerdown', handlePointerDown)
-			document.removeEventListener('keydown', handleKeyDown)
-		}
-	}, [open])
-
-	useLayoutEffect(() => {
-		if (!open) return
-		const tooltip = tooltipRef.current
-		if (!tooltip) return
-		const rect = tooltip.getBoundingClientRect()
-		const viewportWidth = document.documentElement.clientWidth
-		if (rect.right > viewportWidth - TOOLTIP_VIEWPORT_MARGIN) {
-			setShift(viewportWidth - TOOLTIP_VIEWPORT_MARGIN - rect.right)
-		} else if (rect.left < TOOLTIP_VIEWPORT_MARGIN) {
-			setShift(TOOLTIP_VIEWPORT_MARGIN - rect.left)
-		}
-	}, [open])
-
-	const toggle = () => {
-		setShift(0)
-		setOpen((o) => !o)
-	}
-
-	return (
-		<span ref={containerRef} className="relative inline-flex">
-			<button
-				type="button"
-				onClick={toggle}
-				aria-label={`About ${label}`}
-				aria-expanded={open}
-				aria-describedby={open ? tooltipId : undefined}
-				className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-gray-400 text-xs font-semibold leading-none text-gray-600 hover:border-blue-500 hover:text-blue-600"
-			>
-				?
-			</button>
-			{open && (
-				<span
-					ref={tooltipRef}
-					id={tooltipId}
-					role="tooltip"
-					style={{ transform: `translateX(${shift}px)` }}
-					className={`absolute top-full z-10 mt-1 w-max max-w-[min(15rem,calc(100vw-2rem))] rounded-md bg-gray-900 px-3 py-2 text-sm font-normal text-white shadow-lg ${align === 'end' ? 'right-0' : 'left-0'
-						}`}
-				>
-					{text}
-				</span>
-			)}
-		</span>
 	)
 }
