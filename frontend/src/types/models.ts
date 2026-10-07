@@ -31,6 +31,8 @@ export interface Visit {
 
 export type AnalysisStatus = 'queued' | 'processing' | 'complete' | 'failed'
 
+export type AnalysisPhase = 'pre' | 'post'
+
 export type KinematicsRow = Record<string, number | null>
 
 export type AnalysisSummary = Record<string, number | null>
@@ -51,5 +53,8 @@ export interface Analysis {
   error_message: string | null
   created_at: string
   completed_at: string | null
+  phase: AnalysisPhase | null
+  tags: string[]
+  notes: string
   result: Result | null
 }

@@ -1,6 +1,7 @@
 // frontend/src/features/analyses/api.ts
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { AnalysisAnnotations } from '@/features/analyses/annotations'
 import { apiRequest, apiRequestBlob } from '@/shared/api/client'
 import type { Analysis } from '@/types/models'
 
@@ -16,6 +17,7 @@ const analysisKeys = {
 			'analyses',
 			analysisId,
 		] as const,
+	forPatient: (patientId: string) => ['patients', patientId, 'analyses'] as const,
 }
 
 const TERMINAL: ReadonlySet<string> = new Set(['complete', 'failed'])
@@ -55,25 +57,36 @@ export interface CreateAnalysisInput {
 	hand: string
 	keepVideo: boolean
 	durationMs?: number
+	annotations: AnalysisAnnotations
+}
+
+function createAnalysisForm(data: CreateAnalysisInput): FormData {
+	const formData = new FormData()
+	formData.append('video', data.video)
+	formData.append('action', data.action)
+	formData.append('hand', data.hand)
+	formData.append('keep_video', data.keepVideo ? 'true' : 'false')
+	if (data.durationMs !== undefined) {
+		formData.append('duration_ms', String(data.durationMs))
+	}
+	if (data.annotations.phase !== null) {
+		formData.append('phase', data.annotations.phase)
+	}
+	for (const tag of data.annotations.tags) {
+		formData.append('tags', tag)
+	}
+	formData.append('notes', data.annotations.notes)
+	return formData
 }
 
 export function useCreateAnalysis(patientId: string, visitId: string) {
 	const queryClient = useQueryClient()
 	return useMutation({
-		mutationFn: (data: CreateAnalysisInput) => {
-			const formData = new FormData()
-			formData.append('video', data.video)
-			formData.append('action', data.action)
-			formData.append('hand', data.hand)
-			formData.append('keep_video', data.keepVideo ? 'true' : 'false')
-			if (data.durationMs !== undefined) {
-				formData.append('duration_ms', String(data.durationMs))
-			}
-			return apiRequest<Analysis>(base(patientId, visitId), {
+		mutationFn: (data: CreateAnalysisInput) =>
+			apiRequest<Analysis>(base(patientId, visitId), {
 				method: 'POST',
-				formData,
-			})
-		},
+				formData: createAnalysisForm(data),
+			}),
 		onSuccess: () => {
 			queryClient.invalidateQueries({
 				queryKey: analysisKeys.forVisit(patientId, visitId),
@@ -91,23 +104,46 @@ export function useCreateAnalysisForVisit(patientId: string) {
 		}: {
 			visitId: string
 			data: CreateAnalysisInput
-		}) => {
-			const formData = new FormData()
-			formData.append('video', data.video)
-			formData.append('action', data.action)
-			formData.append('hand', data.hand)
-			formData.append('keep_video', data.keepVideo ? 'true' : 'false')
-			if (data.durationMs !== undefined) {
-				formData.append('duration_ms', String(data.durationMs))
-			}
-			return apiRequest<Analysis>(base(patientId, visitId), {
+		}) =>
+			apiRequest<Analysis>(base(patientId, visitId), {
 				method: 'POST',
-				formData,
-			})
-		},
+				formData: createAnalysisForm(data),
+			}),
 		onSuccess: (_res, { visitId }) => {
 			queryClient.invalidateQueries({
 				queryKey: analysisKeys.forVisit(patientId, visitId),
+			})
+		},
+	})
+}
+
+export function useUpdateAnalysisAnnotations(
+	patientId: string,
+	visitId: string,
+) {
+	const queryClient = useQueryClient()
+	return useMutation({
+		mutationFn: ({
+			analysisId,
+			annotations,
+		}: {
+			analysisId: string
+			annotations: AnalysisAnnotations
+		}) =>
+			apiRequest<Analysis>(`${base(patientId, visitId)}/${analysisId}`, {
+				method: 'PATCH',
+				body: annotations,
+			}),
+		onSuccess: (updated) => {
+			queryClient.setQueryData(
+				analysisKeys.detail(patientId, visitId, updated.id),
+				updated,
+			)
+			queryClient.invalidateQueries({
+				queryKey: analysisKeys.forVisit(patientId, visitId),
+			})
+			queryClient.invalidateQueries({
+				queryKey: analysisKeys.forPatient(patientId),
 			})
 		},
 	})
@@ -146,7 +182,7 @@ export function useDeleteAnalysis(patientId: string, visitId: string) {
 
 export function usePatientAnalyses(patientId: string) {
 	return useQuery({
-		queryKey: ['patients', patientId, 'analyses'] as const,
+		queryKey: analysisKeys.forPatient(patientId),
 		queryFn: () => apiRequest<Analysis[]>(`/patients/${patientId}/analyses`),
 	})
 }

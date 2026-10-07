@@ -1,14 +1,25 @@
 // frontend/src/features/visits/VisitPage.tsx
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDeleteVisit, useVisit } from '@/features/visits/api'
 import {
 	useAnalysis,
 	useAnalysisVideo,
 	useDeleteAnalysis,
+	useUpdateAnalysisAnnotations,
 	useVisitAnalyses,
 } from '@/features/analyses/api'
+import {
+	annotationsOf,
+	type AnalysisAnnotations,
+} from '@/features/analyses/annotations'
+import {
+	AnnotationFields,
+	AnnotationSummary,
+	PhaseBadge,
+} from '@/features/analyses/AnnotationControls'
+import { ApiError } from '@/shared/api/client'
 import { actionLabel } from '@/features/visits/actions'
 import { ConfirmButton } from '@/shared/components/ConfirmButton'
 import { Button } from '@/shared/components/ui/Button'
@@ -16,10 +27,13 @@ import {
 	IconAssessment,
 	IconBack,
 	IconCamera,
+	IconCancel,
 	IconCollapse,
+	IconEdit,
 	IconExpand,
 	IconExport,
 	IconHideVideo,
+	IconSave,
 	IconShowVideo,
 } from '@/shared/components/ui/icons'
 import { formatDate, formatDateTime } from '@/shared/format'
@@ -233,28 +247,57 @@ function AnalysisCard({
 	const { data } = useAnalysis(patientId, visitId, analysisId)
 	const analysis = data ?? initial
 	const deleteAnalysis = useDeleteAnalysis(patientId, visitId)
+	const [editing, setEditing] = useState(false)
 
 	return (
 		<div className="rounded-lg border border-gray-200 bg-white p-4">
 			<div className="mb-2 flex items-start justify-between gap-3">
 				<div className="min-w-0">
-					<span className="flex items-center gap-2 text-base font-medium text-gray-900 sm:text-lg">
+					<span className="flex flex-wrap items-center gap-2 text-base font-medium text-gray-900 sm:text-lg">
 						{actionLabel(analysis.action)} · {analysis.hand} · #{analysis.number}
+						<PhaseBadge phase={analysis.phase} />
 					</span>
 					<p className="text-sm text-gray-500">
 						{formatDateTime(analysis.created_at)}
 					</p>
 				</div>
-				<ConfirmButton
-					label="Delete"
-					confirmLabel="Delete analysis"
-					onConfirm={() => deleteAnalysis.mutate(analysis.id)}
-					pending={deleteAnalysis.isPending}
-					pendingLabel="Deleting..."
-				/>
+				<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+					{!editing && (
+						<Button
+							variant="secondary"
+							icon={<IconEdit />}
+							onClick={() => setEditing(true)}
+						>
+							Edit details
+						</Button>
+					)}
+					<ConfirmButton
+						label="Delete"
+						confirmLabel="Delete analysis"
+						onConfirm={() => deleteAnalysis.mutate(analysis.id)}
+						pending={deleteAnalysis.isPending}
+						pendingLabel="Deleting..."
+					/>
+				</div>
 			</div>
 
-			<AnalysisBody analysis={analysis} />
+			{editing && (
+				<AnnotationEditor
+					patientId={patientId}
+					visitId={visitId}
+					analysis={analysis}
+					onDone={() => setEditing(false)}
+				/>
+			)}
+
+			<AnalysisBody
+				analysis={analysis}
+				footerStart={
+					editing ? null : (
+						<AnnotationSummary annotations={annotationsOf(analysis)} />
+					)
+				}
+			/>
 
 			{analysis.keep_video && analysis.status === 'complete' && (
 				<AnalysisVideo
@@ -263,6 +306,60 @@ function AnalysisCard({
 					analysisId={analysis.id}
 				/>
 			)}
+		</div>
+	)
+}
+
+function AnnotationEditor({
+	patientId,
+	visitId,
+	analysis,
+	onDone,
+}: {
+	patientId: string
+	visitId: string
+	analysis: Analysis
+	onDone: () => void
+}) {
+	const [draft, setDraft] = useState<AnalysisAnnotations>(() =>
+		annotationsOf(analysis),
+	)
+	const update = useUpdateAnalysisAnnotations(patientId, visitId)
+
+	const error =
+		update.error instanceof ApiError
+			? update.error.message
+			: update.isError
+				? 'Could not save. Try again.'
+				: null
+
+	return (
+		<div className="mb-3 space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+			<AnnotationFields value={draft} onChange={setDraft} />
+			{error && <p className="text-base text-red-600">{error}</p>}
+			<div className="flex justify-end gap-2">
+				<Button
+					variant="secondary"
+					icon={<IconCancel />}
+					onClick={onDone}
+					disabled={update.isPending}
+				>
+					Cancel
+				</Button>
+				<Button
+					variant="primary"
+					icon={<IconSave />}
+					onClick={() =>
+						update.mutate(
+							{ analysisId: analysis.id, annotations: draft },
+							{ onSuccess: onDone },
+						)
+					}
+					disabled={update.isPending}
+				>
+					{update.isPending ? 'Saving...' : 'Save'}
+				</Button>
+			</div>
 		</div>
 	)
 }
@@ -313,20 +410,32 @@ function AnalysisVideo({
 	)
 }
 
-function AnalysisBody({ analysis }: { analysis: Analysis }) {
+function AnalysisBody({
+	analysis,
+	footerStart,
+}: {
+	analysis: Analysis
+	footerStart: ReactNode
+}) {
 	if (analysis.status === 'queued' || analysis.status === 'processing') {
 		return (
-			<div className="flex items-center gap-2 text-base text-gray-600">
-				<span className="inline-block h-3 w-3 animate-pulse rounded-full bg-blue-500" />
-				Processing... (this can take a minute)
+			<div className="space-y-3">
+				<div className="flex items-center gap-2 text-base text-gray-600">
+					<span className="inline-block h-3 w-3 animate-pulse rounded-full bg-blue-500" />
+					Processing... (this can take a minute)
+				</div>
+				{footerStart}
 			</div>
 		)
 	}
 
 	if (analysis.status === 'failed') {
 		return (
-			<div className="rounded border border-red-200 bg-red-50 p-3 text-base text-red-700">
-				Analysis failed: {analysis.error_message ?? 'unknown error'}
+			<div className="space-y-3">
+				<div className="rounded border border-red-200 bg-red-50 p-3 text-base text-red-700">
+					Analysis failed: {analysis.error_message ?? 'unknown error'}
+				</div>
+				{footerStart}
 			</div>
 		)
 	}
@@ -335,6 +444,7 @@ function AnalysisBody({ analysis }: { analysis: Analysis }) {
 		<AnalysisSummaryTables
 			action={analysis.action}
 			summary={analysis.result?.summary_json ?? null}
+			footerStart={footerStart}
 		/>
 	)
 }
@@ -347,17 +457,22 @@ interface SummaryColumn {
 function AnalysisSummaryTables({
 	action,
 	summary,
+	footerStart,
 }: {
 	action: string
 	summary: AnalysisSummary | null
+	footerStart: ReactNode
 }) {
 	const [expanded, setExpanded] = useState(false)
 
 	if (!summary || Object.keys(summary).length === 0) {
 		return (
-			<p className="text-base text-gray-500">
-				No summary metrics for this analysis.
-			</p>
+			<div className="space-y-3">
+				<p className="text-base text-gray-500">
+					No summary metrics for this analysis.
+				</p>
+				{footerStart}
+			</div>
 		)
 	}
 
@@ -414,14 +529,17 @@ function AnalysisSummaryTables({
 				))}
 			</div>
 
-			<div className="flex justify-end">
-				<Button
-					variant="secondary"
-					icon={expanded ? <IconCollapse /> : <IconExpand />}
-					onClick={() => setExpanded((e) => !e)}
-				>
-					{expanded ? 'Show fewer metrics' : 'Show all metrics'}
-				</Button>
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+				<div className="min-w-0">{footerStart}</div>
+				<div className="flex shrink-0 justify-end">
+					<Button
+						variant="secondary"
+						icon={expanded ? <IconCollapse /> : <IconExpand />}
+						onClick={() => setExpanded((e) => !e)}
+					>
+						{expanded ? 'Show fewer metrics' : 'Show all metrics'}
+					</Button>
+				</div>
 			</div>
 		</div>
 	)

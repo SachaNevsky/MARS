@@ -9,6 +9,11 @@ import {
 	useCreateAnalysisForVisit,
 } from '@/features/analyses/api'
 import {
+	EMPTY_ANNOTATIONS,
+	type AnalysisAnnotations,
+} from '@/features/analyses/annotations'
+import { AnnotationFields } from '@/features/analyses/AnnotationControls'
+import {
 	actionName,
 	DEFAULT_ACTION,
 	FUNCTIONAL_ACTIONS,
@@ -85,6 +90,8 @@ function Recorder({
 	const [action, setAction] = useState(DEFAULT_ACTION)
 	const [hand, setHand] = useState('right')
 	const [keepVideo, setKeepVideo] = useState(false)
+	const [annotations, setAnnotations] =
+		useState<AnalysisAnnotations>(EMPTY_ANNOTATIONS)
 	const [showOverlay, setShowOverlay] = useState(true)
 
 	const videoRef = useRef<HTMLVideoElement>(null)
@@ -241,6 +248,7 @@ function Recorder({
 			hand,
 			keepVideo,
 			durationMs: measuredMs ?? undefined,
+			annotations,
 		}
 
 		if (visitId) {
@@ -357,6 +365,13 @@ function Recorder({
 							onChange={setKeepVideo}
 							className="lg:flex-row lg:items-center lg:gap-4"
 							labelClassName="lg:w-56 lg:shrink-0"
+						/>
+
+						<AnnotationFields
+							value={annotations}
+							onChange={setAnnotations}
+							rowClassName="lg:flex-row lg:items-start lg:gap-4"
+							labelClassName="lg:w-56 lg:shrink-0 lg:pt-2"
 						/>
 					</div>
 				</div>

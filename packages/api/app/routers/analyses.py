@@ -11,6 +11,7 @@ from fastapi import (
     status,
 )
 from fastapi.responses import FileResponse
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -21,7 +22,7 @@ from app.celery_client import ANALYSIS_TASK, celery_client
 from shared.config import settings
 from shared.database import get_db
 from shared.models import Analysis, Patient, Visit
-from shared.schemas import AnalysisRead
+from shared.schemas import AnalysisAnnotations, AnalysisRead
 
 router = APIRouter(
     prefix="/patients/{patient_id}/visits/{visit_id}/analyses",
@@ -69,6 +70,9 @@ async def create_analysis(
     hand: str = Form(...),
     keep_video: bool = Form(False),
     duration_ms: float | None = Form(None),
+    phase: str | None = Form(None),
+    tags: list[str] = Form([]),
+    notes: str = Form(""),
 ) -> Analysis:
     await _get_visit_or_404(patient_id, visit_id, db)
 
@@ -78,9 +82,15 @@ async def create_analysis(
         raise HTTPException(400, f"action must be one of {sorted(ALLOWED_ACTIONS)}")
     if hand not in ALLOWED_HANDS:
         raise HTTPException(400, f"hand must be one of {sorted(ALLOWED_HANDS)}")
+    try:
+        annotations = AnalysisAnnotations.model_validate(
+            {"phase": phase or None, "tags": tags, "notes": notes}
+        )
+    except ValidationError as exc:
+        raise HTTPException(
+            400, f"Invalid annotations: {exc.errors()[0]['msg']}"
+        ) from exc
 
-    # Duplicates are allowed. Number this analysis within its (visit, action,
-    # hand) group: highest existing number + 1 (stable, never renumbered).
     max_number = await db.scalar(
         select(func.max(Analysis.number)).where(
             Analysis.visit_id == visit_id,
@@ -90,7 +100,6 @@ async def create_analysis(
     )
     next_number = (max_number or 0) + 1
 
-    # Save the video where the worker can read it. Name it by a fresh id.
     upload_dir = Path(settings.upload_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)
     analysis_id = uuid.uuid4()
@@ -108,6 +117,9 @@ async def create_analysis(
         number=next_number,
         keep_video=keep_video,
         status="queued",
+        phase=annotations.phase,
+        tags=annotations.tags,
+        notes=annotations.notes,
     )
     
     db.add(analysis)
@@ -121,7 +133,6 @@ async def create_analysis(
     await db.commit()
     await db.refresh(analysis, attribute_names=["result"])
 
-    # Enqueue the job (publishes to Redis; the worker picks it up).
     celery_client.send_task(
         ANALYSIS_TASK,
         kwargs={
@@ -162,7 +173,6 @@ async def get_analysis(
     db: AsyncSession = Depends(get_db),
 ) -> Analysis:
     await _get_visit_or_404(patient_id, visit_id, db)
-    # Eager-load the result: async SQLAlchemy can't lazy-load on access.
     result = await db.execute(
         select(Analysis)
         .where(Analysis.id == analysis_id, Analysis.visit_id == visit_id)
@@ -174,6 +184,42 @@ async def get_analysis(
             status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found"
         )
     return analysis
+
+@router.patch("/{analysis_id}", response_model=AnalysisRead)
+async def update_analysis_annotations(
+    patient_id: uuid.UUID,
+    visit_id: uuid.UUID,
+    analysis_id: uuid.UUID,
+    data: AnalysisAnnotations,
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> Analysis:
+    """Replace an analysis's intervention phase, tags and notes."""
+    await _get_visit_or_404(patient_id, visit_id, db)
+    result = await db.execute(
+        select(Analysis)
+        .where(Analysis.id == analysis_id, Analysis.visit_id == visit_id)
+        .options(selectinload(Analysis.result))
+    )
+    analysis = result.scalar_one_or_none()
+    if analysis is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found"
+        )
+
+    analysis.phase = data.phase
+    analysis.tags = data.tags
+    analysis.notes = data.notes
+    await log_action(
+        db,
+        user_id=current_user.id,
+        action="update",
+        entity_type="analysis",
+        entity_id=str(analysis.id),
+    )
+    await db.commit()
+    return analysis
+
 
 @router.get("/{analysis_id}/video")
 async def get_analysis_video(
@@ -236,7 +282,6 @@ async def delete_analysis(
             status_code=status.HTTP_404_NOT_FOUND, detail="Analysis not found"
         )
 
-    # Numbers are never reused, so the remaining analyses keep theirs.
     video = Path(analysis.video_path)
     await db.delete(analysis)
     await log_action(
