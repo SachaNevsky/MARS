@@ -8,7 +8,6 @@ import {
 	IconCup,
 	IconExtension,
 	IconFlexion,
-	IconHand,
 	IconShelf,
 	IconShirt,
 } from '@/shared/components/ui/icons'
@@ -93,18 +92,6 @@ export const ACTIONS: ActionOption[] = [
 		name: 'Elbow extension',
 		category: 'rom',
 		icon: <IconExtension />,
-	},
-	{
-		value: 'wrist_flexion',
-		name: 'Wrist flexion',
-		category: 'rom',
-		icon: <IconHand />,
-	},
-	{
-		value: 'wrist_extension',
-		name: 'Wrist extension',
-		category: 'rom',
-		icon: <IconHand />,
 	},
 ]
 

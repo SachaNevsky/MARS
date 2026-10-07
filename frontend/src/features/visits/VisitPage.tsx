@@ -25,19 +25,23 @@ import {
 import { formatDate, formatDateTime } from '@/shared/format'
 import type { Analysis, AnalysisSummary, Visit } from '@/types/models'
 import {
-	COMPENSATION_FIELDS,
 	DEGREES,
+	FIELD_GROUPS,
 	formatValue,
-	RANGE_ROWS,
-	SIMPLE_FIELDS,
-	SMOOTHNESS_FIELDS,
+	metricsForAction,
 	summaryValue,
+	type FieldGroup,
+	type RangeRow,
 	type SummaryField,
 } from '@/features/visits/metrics'
 
 const RANGE_TITLE = 'Range of motion'
-const SMOOTHNESS_TITLE = 'Smoothness'
-const COMPENSATION_TITLE = 'Compensation (trunk motion)'
+
+const GROUP_TITLES: Record<FieldGroup, string> = {
+	smoothness: 'Smoothness',
+	compensation: 'Compensation (trunk motion)',
+	speed: 'Speed',
+}
 
 export function VisitPage() {
 	const { patientId, visitId } = useParams()
@@ -323,13 +327,23 @@ function AnalysisBody({ analysis }: { analysis: Analysis }) {
 	}
 
 	return (
-		<AnalysisSummaryTables summary={analysis.result?.summary_json ?? null} />
+		<AnalysisSummaryTables
+			action={analysis.action}
+			summary={analysis.result?.summary_json ?? null}
+		/>
 	)
 }
 
+interface SummaryColumn {
+	group: FieldGroup
+	fields: SummaryField[]
+}
+
 function AnalysisSummaryTables({
+	action,
 	summary,
 }: {
+	action: string
 	summary: AnalysisSummary | null
 }) {
 	const [expanded, setExpanded] = useState(false)
@@ -342,44 +356,55 @@ function AnalysisSummaryTables({
 		)
 	}
 
+	const metrics = metricsForAction(action)
+	const simpleRange = metrics.simple.range
+	const showRange = expanded
+		? metrics.ranges.length > 0
+		: simpleRange !== undefined
+
+	const columns: SummaryColumn[] = FIELD_GROUPS.flatMap((group) => {
+		if (expanded) {
+			const fields = metrics.fields[group]
+			return fields.length > 0 ? [{ group, fields }] : []
+		}
+		const field = metrics.simple[group]
+		return field ? [{ group, fields: [field] }] : []
+	})
+
+	const sectionCount = (showRange ? 1 : 0) + columns.length
+	const helpAlignAt = (position: number): TooltipAlign =>
+		sectionCount > 1 && position === sectionCount - 1 ? 'end' : 'start'
+	const columnOffset = showRange ? 1 : 0
+
 	return (
 		<div className="space-y-5 pt-3">
 			<div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-				{expanded ? (
-					<>
-						<RangeTable summary={summary} />
-						<SummaryFieldTable
-							title={SMOOTHNESS_TITLE}
-							fields={SMOOTHNESS_FIELDS}
+				{showRange &&
+					(expanded ? (
+						<RangeTable
+							rows={metrics.ranges}
 							summary={summary}
+							helpAlign={helpAlignAt(0)}
 						/>
-						<SummaryFieldTable
-							title={COMPENSATION_TITLE}
-							fields={COMPENSATION_FIELDS}
-							summary={summary}
-							helpAlign="end"
-						/>
-					</>
-				) : (
-					<>
-						<SummaryFieldTable
-							title={RANGE_TITLE}
-							fields={[SIMPLE_FIELDS.range]}
-							summary={summary}
-						/>
-						<SummaryFieldTable
-							title={SMOOTHNESS_TITLE}
-							fields={[SIMPLE_FIELDS.smoothness]}
-							summary={summary}
-						/>
-						<SummaryFieldTable
-							title={COMPENSATION_TITLE}
-							fields={[SIMPLE_FIELDS.compensation]}
-							summary={summary}
-							helpAlign="end"
-						/>
-					</>
-				)}
+					) : (
+						simpleRange && (
+							<SummaryFieldTable
+								title={RANGE_TITLE}
+								fields={[simpleRange]}
+								summary={summary}
+								helpAlign={helpAlignAt(0)}
+							/>
+						)
+					))}
+				{columns.map((column, index) => (
+					<SummaryFieldTable
+						key={column.group}
+						title={GROUP_TITLES[column.group]}
+						fields={column.fields}
+						summary={summary}
+						helpAlign={helpAlignAt(columnOffset + index)}
+					/>
+				))}
 			</div>
 
 			<div className="flex justify-end">
@@ -395,10 +420,21 @@ function AnalysisSummaryTables({
 	)
 }
 
-function RangeTable({ summary }: { summary: AnalysisSummary }) {
+function RangeTable({
+	rows,
+	summary,
+	helpAlign = 'start',
+}: {
+	rows: RangeRow[]
+	summary: AnalysisSummary
+	helpAlign?: TooltipAlign
+}) {
 	return (
 		<section className="lg:flex-1">
-			<SectionHeading title={`${RANGE_TITLE} (${DEGREES})`} />
+			<SectionHeading
+				title={`${RANGE_TITLE} (${DEGREES})`}
+				helpAlign={helpAlign}
+			/>
 			<div className="overflow-x-auto pb-2">
 				<table className="w-full text-sm">
 					<thead>
@@ -410,7 +446,7 @@ function RangeTable({ summary }: { summary: AnalysisSummary }) {
 						</tr>
 					</thead>
 					<tbody>
-						{RANGE_ROWS.map((row) => (
+						{rows.map((row) => (
 							<tr key={row.label} className="border-t border-gray-100">
 								<td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
 									{row.label}

@@ -23,9 +23,9 @@ from shared.database import AsyncSessionLocal
 from shared.models import Analysis, Patient, Result, User, Visit
 
 PARTICIPANT_CODE = "DEMO-001"
-FIRST_NAME = "John"
-LAST_NAME = "Doe"
-DATE_OF_BIRTH = date(1970, 1, 1)
+FIRST_NAME = "Eleanor"
+LAST_NAME = "Hayes"
+DATE_OF_BIRTH = date(1956, 3, 14)
 WARD = "Stroke Rehabilitation"
 
 VISIT_DAYS_AGO = [21, 18, 16, 13, 11, 8, 5, 2]
@@ -65,7 +65,11 @@ LOWER_IS_BETTER: dict[str, tuple[float, float]] = {
     "trunk max angular displacement deg": (2.8, 0.5),
     "trunk linear mu threshold": (1.25, 0.0),
     "trunk angular mu threshold deg_s": (1.25, 0.0),
+    "wrist sparc": (2.2, -math.inf),
+    "trunk angular sparc": (1.6, -math.inf),
 }
+
+PEAK_ELBOW_VELOCITY_KEY = "peak elbow angular velocity deg_s"
 
 COUNT_KEYS = {
     "elbow movement units",
@@ -116,6 +120,8 @@ LEFT_BASELINES: dict[str, Baseline] = {
             "trunk max angular displacement deg": 3.0958,
             "trunk linear mu threshold": 0.1220,
             "trunk angular mu threshold deg_s": 6.9896,
+            "wrist sparc": -1.82,
+            "trunk angular sparc": -2.61,
         },
     ),
     "elbow_extension": Baseline(
@@ -136,6 +142,8 @@ LEFT_BASELINES: dict[str, Baseline] = {
             "trunk max angular displacement deg": 1.4227,
             "trunk linear mu threshold": 0.1247,
             "trunk angular mu threshold deg_s": 7.1427,
+            "wrist sparc": -1.64,
+            "trunk angular sparc": -2.38,
         },
     ),
     "shoulder_extension": Baseline(
@@ -156,6 +164,8 @@ LEFT_BASELINES: dict[str, Baseline] = {
             "trunk max angular displacement deg": 4.5126,
             "trunk linear mu threshold": 0.1266,
             "trunk angular mu threshold deg_s": 7.2509,
+            "wrist sparc": -1.71,
+            "trunk angular sparc": -2.52,
         },
     ),
 }
@@ -362,6 +372,10 @@ def make_analysis(
     vigour = 1.0 if hand == "left" else 0.6 + 0.4 * closed
     completed = created + timedelta(seconds=rng.randint(40, 90))
     video_path = (Path(settings.upload_dir) / f"{analysis_id}.mp4").resolve()
+    kinematics = build_kinematics(action, summary, vigour, rng)
+    summary[PEAK_ELBOW_VELOCITY_KEY] = max(
+        abs(row["elbow angular velocity"]) for row in kinematics
+    )
 
     return Analysis(
         id=analysis_id,
@@ -378,7 +392,7 @@ def make_analysis(
         updated_at=completed,
         result=Result(
             analysis_id=analysis_id,
-            kinematics_json=build_kinematics(action, summary, vigour, rng),
+            kinematics_json=kinematics,
             summary_json=summary,
             created_at=completed,
             updated_at=completed,

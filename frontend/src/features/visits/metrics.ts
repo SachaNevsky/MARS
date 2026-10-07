@@ -11,25 +11,31 @@ export interface RangeRow {
 	romKey: string
 }
 
+export const SHOULDER_FLEXION_RANGE: RangeRow = {
+	label: 'Shoulder flexion',
+	minKey: 'shoulder flexion min deg',
+	maxKey: 'shoulder flexion max deg',
+	romKey: 'shoulder flexion rom deg',
+}
+
+export const SHOULDER_ABDUCTION_RANGE: RangeRow = {
+	label: 'Shoulder abduction',
+	minKey: 'shoulder abduction min deg',
+	maxKey: 'shoulder abduction max deg',
+	romKey: 'shoulder abduction rom deg',
+}
+
+export const ELBOW_FLEXION_RANGE: RangeRow = {
+	label: 'Elbow flexion',
+	minKey: 'elbow flexion min deg',
+	maxKey: 'elbow flexion max deg',
+	romKey: 'elbow flexion rom deg',
+}
+
 export const RANGE_ROWS: RangeRow[] = [
-	{
-		label: 'Shoulder RoM',
-		minKey: 'shoulder flexion min deg',
-		maxKey: 'shoulder flexion max deg',
-		romKey: 'shoulder flexion rom deg',
-	},
-	{
-		label: 'Shoulder abduction',
-		minKey: 'shoulder abduction min deg',
-		maxKey: 'shoulder abduction max deg',
-		romKey: 'shoulder abduction rom deg',
-	},
-	{
-		label: 'Elbow flexion',
-		minKey: 'elbow flexion min deg',
-		maxKey: 'elbow flexion max deg',
-		romKey: 'elbow flexion rom deg',
-	},
+	SHOULDER_FLEXION_RANGE,
+	SHOULDER_ABDUCTION_RANGE,
+	ELBOW_FLEXION_RANGE,
 ]
 
 export interface SummaryField {
@@ -38,55 +44,143 @@ export interface SummaryField {
 	unit?: string
 }
 
+const WRIST_MOVEMENT_UNITS: SummaryField = {
+	key: 'wrist movement units',
+	label: 'Wrist movement units',
+}
+const WRIST_ZERO_CROSSINGS: SummaryField = {
+	key: 'wrist acc zero crossings',
+	label: 'Wrist acceleration zero crossings',
+}
+const WRIST_SPARC: SummaryField = {
+	key: 'wrist sparc',
+	label: 'Wrist smoothness (SPARC)',
+}
+const ELBOW_MOVEMENT_UNITS: SummaryField = {
+	key: 'elbow movement units',
+	label: 'Elbow movement units',
+}
+const ELBOW_ZERO_CROSSINGS: SummaryField = {
+	key: 'elbow angular acc zero crossings',
+	label: 'Elbow angular acceleration zero crossings',
+}
+const TRUNK_MAX_DISPLACEMENT: SummaryField = {
+	key: 'trunk max displacement norm',
+	label: 'Max linear displacement',
+}
+const TRUNK_LINEAR_MOVEMENT_UNITS: SummaryField = {
+	key: 'trunk linear movement units',
+	label: 'Linear movement units',
+}
+const TRUNK_MAX_INCLINATION_CHANGE: SummaryField = {
+	key: 'trunk max angular displacement deg',
+	label: 'Maximum trunk inclination change',
+	unit: DEGREES,
+}
+const TRUNK_ANGULAR_RANGE: SummaryField = {
+	key: 'trunk angular rom deg',
+	label: 'Angular range',
+	unit: DEGREES,
+}
+const TRUNK_ANGULAR_MOVEMENT_UNITS: SummaryField = {
+	key: 'trunk angular movement units',
+	label: 'Angular movement units',
+}
+const TRUNK_ANGULAR_SPARC: SummaryField = {
+	key: 'trunk angular sparc',
+	label: 'Angular smoothness (SPARC)',
+}
+const PEAK_ELBOW_ANGULAR_VELOCITY: SummaryField = {
+	key: 'peak elbow angular velocity deg_s',
+	label: 'Peak elbow angular velocity',
+	unit: `${DEGREES}/s`,
+}
+
 export const SMOOTHNESS_FIELDS: SummaryField[] = [
-	{ key: 'wrist movement units', label: 'Wrist movement units' },
-	{
-		key: 'wrist acc zero crossings',
-		label: 'Wrist acceleration zero crossings',
-	},
-	{ key: 'elbow movement units', label: 'Elbow movement units' },
-	{
-		key: 'elbow angular acc zero crossings',
-		label: 'Elbow angular acceleration zero crossings',
-	},
+	WRIST_MOVEMENT_UNITS,
+	WRIST_ZERO_CROSSINGS,
+	WRIST_SPARC,
+	ELBOW_MOVEMENT_UNITS,
+	ELBOW_ZERO_CROSSINGS,
 ]
 
 export const COMPENSATION_FIELDS: SummaryField[] = [
-	{ key: 'trunk max displacement norm', label: 'Max linear displacement' },
-	{ key: 'trunk linear movement units', label: 'Linear movement units' },
-	{
-		key: 'trunk max angular displacement deg',
-		label: 'Max angular displacement',
-		unit: DEGREES,
-	},
-	{ key: 'trunk angular rom deg', label: 'Angular range', unit: DEGREES },
-	{ key: 'trunk angular movement units', label: 'Angular movement units' },
+	TRUNK_MAX_DISPLACEMENT,
+	TRUNK_LINEAR_MOVEMENT_UNITS,
+	TRUNK_MAX_INCLINATION_CHANGE,
+	TRUNK_ANGULAR_RANGE,
+	TRUNK_ANGULAR_MOVEMENT_UNITS,
+	TRUNK_ANGULAR_SPARC,
 ]
 
-/** The single headline metric shown per column in the simplified summary view. */
-export const SIMPLE_FIELDS = {
-	range: {
-		key: 'shoulder flexion max deg',
-		label: 'Max Shoulder RoM',
-		unit: DEGREES,
-	},
-	smoothness: { key: 'elbow movement units', label: 'Elbow movement units' },
-	compensation: {
-		key: 'trunk max angular displacement deg',
-		label: 'Max angular displacement',
-		unit: DEGREES,
-	},
-} satisfies Record<string, SummaryField>
+export const SPEED_FIELDS: SummaryField[] = [PEAK_ELBOW_ANGULAR_VELOCITY]
 
-export const CHART_SERIES: SummaryField[] = [
-	...RANGE_ROWS.map((r) => ({
-		key: r.romKey,
-		label: `${r.label} range`,
-		unit: DEGREES,
-	})),
-	...SMOOTHNESS_FIELDS,
-	...COMPENSATION_FIELDS,
-]
+export type FieldGroup = 'smoothness' | 'compensation' | 'speed'
+
+export const FIELD_GROUPS: FieldGroup[] = ['smoothness', 'compensation', 'speed']
+
+export interface MetricSet {
+	ranges: RangeRow[]
+	fields: Record<FieldGroup, SummaryField[]>
+	simple: Partial<Record<'range' | FieldGroup, SummaryField>>
+}
+
+export function rangeField(row: RangeRow): SummaryField {
+	return { key: row.romKey, label: `${row.label} range`, unit: DEGREES }
+}
+
+export function rangeMinField(row: RangeRow): SummaryField {
+	return { key: row.minKey, label: `${row.label} min`, unit: DEGREES }
+}
+
+export function rangeMaxField(row: RangeRow): SummaryField {
+	return { key: row.maxKey, label: `${row.label} max`, unit: DEGREES }
+}
+
+const ALL_METRICS: MetricSet = {
+	ranges: RANGE_ROWS,
+	fields: {
+		smoothness: SMOOTHNESS_FIELDS,
+		compensation: COMPENSATION_FIELDS,
+		speed: SPEED_FIELDS,
+	},
+	simple: {
+		range: rangeField(SHOULDER_FLEXION_RANGE),
+		smoothness: ELBOW_MOVEMENT_UNITS,
+		compensation: TRUNK_MAX_INCLINATION_CHANGE,
+	},
+}
+
+function rangeOfMotionTask(row: RangeRow): MetricSet {
+	return {
+		ranges: [row],
+		fields: { smoothness: [], compensation: [], speed: [] },
+		simple: { range: rangeField(row) },
+	}
+}
+
+const ACTION_METRICS: Record<string, MetricSet> = {
+	shoulder_flexion: rangeOfMotionTask(SHOULDER_FLEXION_RANGE),
+	shoulder_extension: rangeOfMotionTask(SHOULDER_FLEXION_RANGE),
+	shoulder_abduction: rangeOfMotionTask(SHOULDER_ABDUCTION_RANGE),
+	elbow_flexion: rangeOfMotionTask(ELBOW_FLEXION_RANGE),
+	elbow_extension: rangeOfMotionTask(ELBOW_FLEXION_RANGE),
+}
+
+export function metricsForAction(action: string): MetricSet {
+	return ACTION_METRICS[action] ?? ALL_METRICS
+}
+
+export function chartSeriesFor(metrics: MetricSet): SummaryField[] {
+	return [
+		...metrics.ranges.flatMap((row) => [
+			rangeField(row),
+			rangeMinField(row),
+			rangeMaxField(row),
+		]),
+		...FIELD_GROUPS.flatMap((group) => metrics.fields[group]),
+	]
+}
 
 export function summaryValue(
 	summary: AnalysisSummary | null | undefined,

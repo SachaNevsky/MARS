@@ -15,7 +15,12 @@ import {
 import { usePatientAnalyses } from '@/features/analyses/api'
 import { useVisits } from '@/features/visits/api'
 import { actionName } from '@/features/visits/actions'
-import { CHART_SERIES, summaryValue } from '@/features/visits/metrics'
+import {
+	chartSeriesFor,
+	metricsForAction,
+	summaryValue,
+	type SummaryField,
+} from '@/features/visits/metrics'
 import { Button } from '@/shared/components/ui/Button'
 import { IconCancel, IconSettings } from '@/shared/components/ui/icons'
 import { formatDate, formatDateTime } from '@/shared/format'
@@ -223,7 +228,7 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 
 	const [settingsOpen, setSettingsOpen] = useState(false)
 	const [selectedAction, setSelectedAction] = useState<string | null>(null)
-	const [seriesKey, setSeriesKey] = useState(CHART_SERIES[0].key)
+	const [seriesKey, setSeriesKey] = useState<string | null>(null)
 	const [xMode, setXMode] = useState<XMode>('visit')
 	const [aggregate, setAggregate] = useState<Aggregate>('mean')
 	const [handFilter, setHandFilter] = useState<HandFilter>('both')
@@ -247,6 +252,14 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 			? selectedAction
 			: (actions[0] ?? null)
 
+	const seriesOptions = useMemo(
+		() => (action === null ? [] : chartSeriesFor(metricsForAction(action))),
+		[action],
+	)
+	const series =
+		seriesOptions.find((s) => s.key === seriesKey) ?? seriesOptions[0] ?? null
+	const activeSeriesKey = series?.key ?? ''
+
 	const points = useMemo(
 		() =>
 			action === null
@@ -254,11 +267,11 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 				: buildPoints(
 					completed.filter((a) => a.action === action),
 					visitsQuery.data ?? [],
-					seriesKey,
+					activeSeriesKey,
 					xMode,
 					aggregate,
 				),
-		[completed, action, visitsQuery.data, seriesKey, xMode, aggregate],
+		[completed, action, visitsQuery.data, activeSeriesKey, xMode, aggregate],
 	)
 
 	const pointByKey = useMemo(
@@ -277,7 +290,6 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 	const starts = visitStarts(points, visibleHands)
 	const floor = belowAxis(points, visibleHands)
 
-	const series = CHART_SERIES.find((s) => s.key === seriesKey)
 	const axisLabel = series
 		? `${series.label}${series.unit ? ` (${series.unit})` : ''}`
 		: ''
@@ -325,7 +337,8 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 					className={`${settingsOpen ? 'grid' : 'hidden'} gap-4 rounded-lg border border-gray-200 p-4 lg:contents`}
 				>
 					<ChartSettings
-						seriesKey={seriesKey}
+						seriesOptions={seriesOptions}
+						seriesKey={activeSeriesKey}
 						setSeriesKey={setSeriesKey}
 						xMode={xMode}
 						setXMode={setXMode}
@@ -438,6 +451,7 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 }
 
 function ChartSettings({
+	seriesOptions,
 	seriesKey,
 	setSeriesKey,
 	xMode,
@@ -447,6 +461,7 @@ function ChartSettings({
 	handFilter,
 	setHandFilter,
 }: {
+	seriesOptions: SummaryField[]
 	seriesKey: string
 	setSeriesKey: (v: string) => void
 	xMode: XMode
@@ -465,7 +480,7 @@ function ChartSettings({
 					onChange={(e) => setSeriesKey(e.target.value)}
 					className={SELECT_CLASS}
 				>
-					{CHART_SERIES.map((s) => (
+					{seriesOptions.map((s) => (
 						<option key={s.key} value={s.key}>
 							{s.label}
 						</option>
