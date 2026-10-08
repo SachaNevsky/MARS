@@ -115,3 +115,35 @@ export const ROM_ACTIONS = ACTIONS.filter((a) => a.category === 'rom')
 export function actionName(value: string): string {
 	return ACTIONS.find((a) => a.value === value)?.name ?? value
 }
+
+export const ACTION_CATEGORY_LABEL: Record<ActionCategory, string> = {
+	functional: 'Functional tasks',
+	rom: 'Range of motion',
+}
+
+const CATEGORY_ORDER: ActionCategory[] = ['functional', 'rom']
+
+export interface ActionGroup {
+	label: string
+	values: string[]
+}
+
+export function groupActions(values: string[]): ActionGroup[] {
+	const present = new Set(values)
+	const known = new Set(ACTIONS.map((a) => a.value))
+	const groups: ActionGroup[] = CATEGORY_ORDER.map((category) => ({
+		label: ACTION_CATEGORY_LABEL[category],
+		values: ACTIONS.filter(
+			(a) => a.category === category && present.has(a.value),
+		).map((a) => a.value),
+	}))
+	groups.push({
+		label: 'Other',
+		values: [...present].filter((value) => !known.has(value)).sort(),
+	})
+	return groups.filter((group) => group.values.length > 0)
+}
+
+export function orderActions(values: string[]): string[] {
+	return groupActions(values).flatMap((group) => group.values)
+}

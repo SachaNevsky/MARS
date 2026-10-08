@@ -28,40 +28,26 @@ import {
 	IconBack,
 	IconCamera,
 	IconCancel,
-	IconCollapse,
 	IconEdit,
-	IconExpand,
 	IconExport,
 	IconHideVideo,
 	IconSave,
+	IconSettings,
 	IconShowVideo,
 } from '@/shared/components/ui/icons'
 import { formatDate, formatDateTime } from '@/shared/format'
 import type { Analysis, AnalysisSummary, Visit } from '@/types/models'
 import {
-	DEGREES,
-	FIELD_GROUPS,
-	GROUP_HELP,
-	RANGE_HELP,
 	formatValue,
 	helpLines,
+	METRIC_GROUPS,
 	metricsForAction,
 	summaryValue,
-	type FieldGroup,
-	type MetricHelp,
-	type RangeRow,
+	type MetricSection,
 	type SummaryField,
 } from '@/features/visits/metrics'
 import { HelpButton, type TooltipAlign } from '@/shared/components/HelpButton'
 import { SessionChart } from '@/features/visits/SessionChart'
-
-const RANGE_TITLE = 'Range of motion'
-
-const GROUP_TITLES: Record<FieldGroup, string> = {
-	smoothness: 'Smoothness',
-	compensation: 'Compensation (trunk motion)',
-	speed: 'Speed',
-}
 
 export function VisitPage() {
 	const { patientId, visitId } = useParams()
@@ -250,6 +236,7 @@ function AnalysisCard({
 	const { data } = useAnalysis(patientId, visitId, analysisId)
 	const analysis = data ?? initial
 	const deleteAnalysis = useDeleteAnalysis(patientId, visitId)
+	const [optionsOpen, setOptionsOpen] = useState(false)
 	const [editing, setEditing] = useState(false)
 
 	return (
@@ -265,22 +252,42 @@ function AnalysisCard({
 					</p>
 				</div>
 				<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-					{!editing && (
-						<Button
-							variant="secondary"
-							icon={<IconEdit />}
-							onClick={() => setEditing(true)}
-						>
-							Edit details
-						</Button>
+					{optionsOpen && (
+						<>
+							{!editing && (
+								<Button
+									variant="secondary"
+									icon={<IconEdit />}
+									onClick={() => {
+										setEditing(true)
+										setOptionsOpen(false)
+									}}
+								>
+									Edit details
+								</Button>
+							)}
+							<ConfirmButton
+								label="Delete"
+								confirmLabel="Delete analysis"
+								onConfirm={() => deleteAnalysis.mutate(analysis.id)}
+								pending={deleteAnalysis.isPending}
+								pendingLabel="Deleting..."
+							/>
+						</>
 					)}
-					<ConfirmButton
-						label="Delete"
-						confirmLabel="Delete analysis"
-						onConfirm={() => deleteAnalysis.mutate(analysis.id)}
-						pending={deleteAnalysis.isPending}
-						pendingLabel="Deleting..."
-					/>
+					<Button
+						variant="secondary"
+						onClick={() => setOptionsOpen((open) => !open)}
+						aria-expanded={optionsOpen}
+						title={optionsOpen ? 'Hide options' : 'Show options'}
+					>
+						<span aria-hidden className="flex h-6 items-center sm:h-7">
+							<IconSettings />
+						</span>
+						<span className="sr-only">
+							{optionsOpen ? 'Hide options' : 'Show options'}
+						</span>
+					</Button>
 				</div>
 			</div>
 
@@ -295,7 +302,7 @@ function AnalysisCard({
 
 			<AnalysisBody
 				analysis={analysis}
-				footerStart={
+				footer={
 					editing ? null : (
 						<AnnotationSummary annotations={annotationsOf(analysis)} />
 					)
@@ -415,10 +422,10 @@ function AnalysisVideo({
 
 function AnalysisBody({
 	analysis,
-	footerStart,
+	footer,
 }: {
 	analysis: Analysis
-	footerStart: ReactNode
+	footer: ReactNode
 }) {
 	if (analysis.status === 'queued' || analysis.status === 'processing') {
 		return (
@@ -427,7 +434,7 @@ function AnalysisBody({
 					<span className="inline-block h-3 w-3 animate-pulse rounded-full bg-blue-500" />
 					Processing... (this can take a minute)
 				</div>
-				{footerStart}
+				{footer}
 			</div>
 		)
 	}
@@ -438,234 +445,193 @@ function AnalysisBody({
 				<div className="rounded border border-red-200 bg-red-50 p-3 text-base text-red-700">
 					Analysis failed: {analysis.error_message ?? 'unknown error'}
 				</div>
-				{footerStart}
+				{footer}
 			</div>
 		)
 	}
 
+	const summary = analysis.result?.summary_json ?? null
+
 	return (
-		<AnalysisSummaryTables
-			action={analysis.action}
-			summary={analysis.result?.summary_json ?? null}
-			footerStart={footerStart}
-		/>
-	)
-}
-
-interface SummaryColumn {
-	group: FieldGroup
-	fields: SummaryField[]
-}
-
-function AnalysisSummaryTables({
-	action,
-	summary,
-	footerStart,
-}: {
-	action: string
-	summary: AnalysisSummary | null
-	footerStart: ReactNode
-}) {
-	const [expanded, setExpanded] = useState(false)
-
-	if (!summary || Object.keys(summary).length === 0) {
-		return (
-			<div className="space-y-3">
+		<div className="space-y-4 pt-2">
+			{summary && Object.keys(summary).length > 0 ? (
+				<>
+					<MetricTable
+						sections={metricsForAction(analysis.action)}
+						summary={summary}
+					/>
+					<MetricList
+						sections={metricsForAction(analysis.action)}
+						summary={summary}
+					/>
+				</>
+			) : (
 				<p className="text-base text-gray-500">
 					No summary metrics for this analysis.
 				</p>
-				{footerStart}
-			</div>
-		)
-	}
-
-	const metrics = metricsForAction(action)
-	const simpleRange = metrics.simple.range
-	const showRange = expanded
-		? metrics.ranges.length > 0
-		: simpleRange !== undefined
-
-	const columns: SummaryColumn[] = FIELD_GROUPS.flatMap((group) => {
-		if (expanded) {
-			const fields = metrics.fields[group]
-			return fields.length > 0 ? [{ group, fields }] : []
-		}
-		const field = metrics.simple[group]
-		return field ? [{ group, fields: [field] }] : []
-	})
-
-	const sectionCount = (showRange ? 1 : 0) + columns.length
-	const helpAlignAt = (position: number): TooltipAlign =>
-		sectionCount > 1 && position === sectionCount - 1 ? 'end' : 'start'
-	const columnOffset = showRange ? 1 : 0
-
-	return (
-		<div className="space-y-5 pt-3">
-			<div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-				{showRange &&
-					(expanded ? (
-						<RangeTable
-							rows={metrics.ranges}
-							summary={summary}
-							helpAlign={helpAlignAt(0)}
-						/>
-					) : (
-						simpleRange && (
-							<SummaryFieldTable
-								title={RANGE_TITLE}
-								help={RANGE_HELP}
-								fields={[simpleRange]}
-								summary={summary}
-								helpAlign={helpAlignAt(0)}
-							/>
-						)
-					))}
-				{columns.map((column, index) => (
-					<SummaryFieldTable
-						key={column.group}
-						title={GROUP_TITLES[column.group]}
-						help={GROUP_HELP[column.group]}
-						fields={column.fields}
-						summary={summary}
-						helpAlign={helpAlignAt(columnOffset + index)}
-					/>
-				))}
-			</div>
-
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-				<div className="min-w-0">{footerStart}</div>
-				<div className="flex shrink-0 justify-end">
-					<Button
-						variant="secondary"
-						icon={expanded ? <IconCollapse /> : <IconExpand />}
-						onClick={() => setExpanded((e) => !e)}
-					>
-						{expanded ? 'Show fewer metrics' : 'Show all metrics'}
-					</Button>
-				</div>
-			</div>
+			)}
+			{footer}
 		</div>
 	)
 }
 
-function RangeTable({
-	rows,
+function MetricTable({
+	sections,
 	summary,
-	helpAlign = 'start',
 }: {
-	rows: RangeRow[]
+	sections: MetricSection[]
 	summary: AnalysisSummary
-	helpAlign?: TooltipAlign
 }) {
-	return (
-		<section className="lg:flex-1">
-			<SectionHeading
-				title={`${RANGE_TITLE} (${DEGREES})`}
-				help={RANGE_HELP}
-				helpAlign={helpAlign}
-			/>
-			<div className="overflow-x-auto pb-2">
-				<table className="w-full text-sm">
-					<thead>
-						<tr className="text-gray-600">
-							<th className="px-2 py-1 text-left font-medium">Measure</th>
-							<th className="px-2 py-1 text-right font-medium">Min</th>
-							<th className="px-2 py-1 text-right font-medium">Max</th>
-							<th className="px-2 py-1 text-right font-medium">Range</th>
-						</tr>
-					</thead>
-					<tbody>
-						{rows.map((row) => (
-							<tr key={row.label} className="border-t border-gray-100">
-								<td className="whitespace-nowrap px-2 py-1 font-medium text-gray-700">
-									{row.label}
-								</td>
-								{(
-									[
-										{ key: row.minKey, name: 'min', help: row.help.min },
-										{ key: row.maxKey, name: 'max', help: row.help.max },
-										{ key: row.romKey, name: 'range', help: row.help.range },
-									] satisfies { key: string; name: string; help: MetricHelp }[]
-								).map((cell) => (
-									<td key={cell.key} className="px-2 py-1 text-right tabular-nums">
-										<span className="inline-flex items-center justify-end gap-2">
-											{formatValue(summaryValue(summary, cell.key))}
-											<HelpButton
-												label={`${row.label} ${cell.name}`}
-												lines={helpLines(cell.help)}
-												align="end"
-											/>
-										</span>
-									</td>
-								))}
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
-		</section>
+	const fields = sections.flatMap((section) => section.fields)
+	const groupStarts = new Set(
+		sections.slice(1).flatMap((section) => section.fields.slice(0, 1)),
 	)
-}
+	const alignAt = (index: number, count: number): TooltipAlign =>
+		count > 1 && index >= count / 2 ? 'end' : 'start'
+	const divider = (field: SummaryField) =>
+		groupStarts.has(field) ? 'border-l border-gray-200' : ''
+	const fieldsWithGroupUnit = new Set(
+		sections
+			.filter((section) => METRIC_GROUPS[section.group].unit)
+			.flatMap((section) => section.fields),
+	)
+	const groupHasUnit = (field: SummaryField) => fieldsWithGroupUnit.has(field)
 
-function SummaryFieldTable({
-	title,
-	help,
-	fields,
-	summary,
-	helpAlign = 'start',
-}: {
-	title: string
-	help: MetricHelp
-	fields: SummaryField[]
-	summary: AnalysisSummary
-	helpAlign?: TooltipAlign
-}) {
+	let columnIndex = 0
+	const sectionAlign = sections.map((section) => {
+		const align = alignAt(columnIndex, fields.length)
+		columnIndex += section.fields.length
+		return align
+	})
+
 	return (
-		<section className="lg:flex-1">
-			<SectionHeading title={title} help={help} helpAlign={helpAlign} />
-			<table className="w-full text-sm">
-				<tbody>
-					{fields.map((field) => (
-						<tr key={field.key} className="border-t border-gray-100">
-							<td className="px-2 py-1 pr-6 text-gray-700">
+		<div className="hidden md:block">
+			<table
+				className={`border-collapse ${fields.length >= 3 ? 'w-full table-fixed' : 'w-auto'}`}
+			>
+				<thead>
+					<tr>
+						{sections.map((section, index) => (
+							<th
+								key={section.group}
+								scope="colgroup"
+								colSpan={section.fields.length}
+								className={`px-3 pb-1 text-left text-sm font-semibold uppercase tracking-wide text-gray-500 ${index > 0 ? 'border-l border-gray-200' : ''}`}
+							>
 								<span className="inline-flex items-center gap-2">
-									<span>
-										{field.label}
-										{field.unit ? ` (${field.unit})` : ''}
-									</span>
-									{field.help && (
-										<HelpButton
-											label={field.label}
-											lines={helpLines(field.help)}
-											align={helpAlign}
-										/>
-									)}
+									{groupTitle(section)}
+									<HelpButton
+										label={METRIC_GROUPS[section.group].title}
+										lines={helpLines(METRIC_GROUPS[section.group].help)}
+										align={sectionAlign[index]}
+									/>
 								</span>
+							</th>
+						))}
+					</tr>
+					<tr className="border-b border-gray-200">
+						{fields.map((field, index) => (
+							<th
+								key={field.key}
+								scope="col"
+								className={`px-3 py-1 text-left align-bottom text-base font-medium text-gray-700 ${divider(field)}`}
+							>
+								<MetricLabel
+									field={field}
+									showUnit={!groupHasUnit(field)}
+									align={alignAt(index, fields.length)}
+								/>
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						{fields.map((field) => (
+							<td
+								key={field.key}
+								className={`px-3 pt-1.5 text-xl font-semibold tabular-nums text-gray-900 ${divider(field)}`}
+							>
+								{formatValue(summaryValue(summary, field.key), field.unit)}
 							</td>
-							<td className="px-2 py-1 text-right tabular-nums">
-								{formatValue(summaryValue(summary, field.key))}
-							</td>
-						</tr>
-					))}
+						))}
+					</tr>
 				</tbody>
 			</table>
-		</section>
+		</div>
 	)
 }
 
-function SectionHeading({
-	title,
-	help,
-	helpAlign = 'start',
+function MetricList({
+	sections,
+	summary,
 }: {
-	title: string
-	help: MetricHelp
-	helpAlign?: TooltipAlign
+	sections: MetricSection[]
+	summary: AnalysisSummary
 }) {
 	return (
-		<h4 className="mb-2 flex items-center gap-2 text-base font-semibold text-gray-800">
-			{title}
-			<HelpButton label={title} lines={helpLines(help)} align={helpAlign} />
-		</h4>
+		<div className="space-y-4 md:hidden">
+			{sections.map((section) => (
+				<section key={section.group}>
+					<h4 className="mb-1 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+						{groupTitle(section)}
+						<HelpButton
+							label={METRIC_GROUPS[section.group].title}
+							lines={helpLines(METRIC_GROUPS[section.group].help)}
+						/>
+					</h4>
+					<dl className="divide-y divide-gray-100 border-y border-gray-100">
+						{section.fields.map((field) => (
+							<div
+								key={field.key}
+								className="flex items-center justify-between gap-3 py-1.5"
+							>
+								<dt className="text-base text-gray-700">
+									<MetricLabel
+										field={field}
+										showUnit={!METRIC_GROUPS[section.group].unit}
+										align="start"
+									/>
+								</dt>
+								<dd className="text-lg font-semibold tabular-nums text-gray-900">
+									{formatValue(summaryValue(summary, field.key))}
+								</dd>
+							</div>
+						))}
+					</dl>
+				</section>
+			))}
+		</div>
+	)
+}
+
+function groupTitle(section: MetricSection): string {
+	const { title, unit } = METRIC_GROUPS[section.group]
+	return unit ? `${title} (${unit})` : title
+}
+
+function MetricLabel({
+	field,
+	showUnit,
+	align,
+}: {
+	field: SummaryField
+	showUnit: boolean
+	align: TooltipAlign
+}) {
+	return (
+		<span className="inline-flex items-start gap-1.5">
+			<span>
+				{field.label}
+				{showUnit && field.unit ? ` (${field.unit})` : ''}
+			</span>
+			{field.help && (
+				<HelpButton
+					label={field.label}
+					lines={helpLines(field.help)}
+					align={align}
+				/>
+			)}
+		</span>
 	)
 }

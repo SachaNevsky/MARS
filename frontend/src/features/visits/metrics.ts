@@ -230,34 +230,43 @@ export const COMPENSATION_FIELDS: SummaryField[] = [
 
 export const SPEED_FIELDS: SummaryField[] = [PEAK_ELBOW_ANGULAR_VELOCITY]
 
-export type FieldGroup = 'smoothness' | 'compensation' | 'speed'
+export type MetricGroup = 'range' | 'smoothness' | 'compensation'
 
-export const FIELD_GROUPS: FieldGroup[] = ['smoothness', 'compensation', 'speed']
-
-export const RANGE_HELP: MetricHelp = {
-	what: 'How far each joint moved during the task, in degrees.',
-	read: 'Larger ranges mean the joint moved more freely.',
+export interface MetricGroupInfo {
+	title: string
+	unit?: string
+	help: MetricHelp
 }
 
-export const GROUP_HELP: Record<FieldGroup, MetricHelp> = {
+export const METRIC_GROUPS: Record<MetricGroup, MetricGroupInfo> = {
+	range: {
+		title: 'Range of motion',
+		unit: DEGREES,
+		help: {
+			what: 'How far each joint moved during the task, in degrees.',
+			read: 'Larger ranges mean the joint moved more freely.',
+		},
+	},
 	smoothness: {
-		what: 'How smooth and continuous the movement was.',
-		read: 'Fewer stops and starts means a smoother, more controlled movement.',
+		title: 'Smoothness',
+		help: {
+			what: 'How smooth and continuous the movement was.',
+			read: 'Fewer stops and starts means a smoother, more controlled movement.',
+		},
 	},
 	compensation: {
-		what: 'How much the upper body moved to help the arm.',
-		read: 'Less upper body movement means the arm did more of the work itself.',
-	},
-	speed: {
-		what: 'How fast the arm moved.',
-		read: 'Faster usually means the movement was easier.',
+		title: 'Compensation',
+		unit: DEGREES,
+		help: {
+			what: 'How much the upper body moved to help the arm.',
+			read: 'Less upper body movement means the arm did more of the work itself.',
+		},
 	},
 }
 
-export interface MetricSet {
-	ranges: RangeRow[]
-	fields: Record<FieldGroup, SummaryField[]>
-	simple: Partial<Record<'range' | FieldGroup, SummaryField>>
+export interface MetricSection {
+	group: MetricGroup
+	fields: SummaryField[]
 }
 
 export function rangeField(row: RangeRow): SummaryField {
@@ -288,29 +297,17 @@ export function rangeMaxField(row: RangeRow): SummaryField {
 	}
 }
 
-const ALL_METRICS: MetricSet = {
-	ranges: RANGE_ROWS,
-	fields: {
-		smoothness: SMOOTHNESS_FIELDS,
-		compensation: COMPENSATION_FIELDS,
-		speed: SPEED_FIELDS,
-	},
-	simple: {
-		range: rangeField(SHOULDER_FLEXION_RANGE),
-		smoothness: WRIST_MOVEMENT_UNITS,
-		compensation: TRUNK_MAX_INCLINATION_CHANGE,
-	},
+const FUNCTIONAL_TASK_METRICS: MetricSection[] = [
+	{ group: 'range', fields: RANGE_ROWS.map(rangeField) },
+	{ group: 'smoothness', fields: [WRIST_MOVEMENT_UNITS] },
+	{ group: 'compensation', fields: [TRUNK_MAX_INCLINATION_CHANGE] },
+]
+
+function rangeOfMotionTask(row: RangeRow): MetricSection[] {
+	return [{ group: 'range', fields: [rangeField(row)] }]
 }
 
-function rangeOfMotionTask(row: RangeRow): MetricSet {
-	return {
-		ranges: [row],
-		fields: { smoothness: [], compensation: [], speed: [] },
-		simple: { range: rangeField(row) },
-	}
-}
-
-const ACTION_METRICS: Record<string, MetricSet> = {
+const ACTION_METRICS: Record<string, MetricSection[]> = {
 	shoulder_flexion: rangeOfMotionTask(SHOULDER_FLEXION_RANGE),
 	shoulder_extension: rangeOfMotionTask(SHOULDER_FLEXION_RANGE),
 	shoulder_abduction: rangeOfMotionTask(SHOULDER_ABDUCTION_RANGE),
@@ -318,19 +315,12 @@ const ACTION_METRICS: Record<string, MetricSet> = {
 	elbow_extension: rangeOfMotionTask(ELBOW_FLEXION_RANGE),
 }
 
-export function metricsForAction(action: string): MetricSet {
-	return ACTION_METRICS[action] ?? ALL_METRICS
+export function metricsForAction(action: string): MetricSection[] {
+	return ACTION_METRICS[action] ?? FUNCTIONAL_TASK_METRICS
 }
 
-export function chartSeriesFor(metrics: MetricSet): SummaryField[] {
-	return [
-		...metrics.ranges.flatMap((row) => [
-			rangeField(row),
-			rangeMinField(row),
-			rangeMaxField(row),
-		]),
-		...FIELD_GROUPS.flatMap((group) => metrics.fields[group]),
-	]
+export function chartSeriesFor(sections: MetricSection[]): SummaryField[] {
+	return sections.flatMap((section) => section.fields)
 }
 
 export function summaryValue(

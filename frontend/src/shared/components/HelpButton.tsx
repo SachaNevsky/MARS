@@ -101,7 +101,7 @@ export function HelpButton({
                         left: position?.left ?? 0,
                         visibility: position ? 'visible' : 'hidden',
                     }}
-                    className="fixed z-50 w-max max-w-[min(18rem,calc(100vw-2rem))] whitespace-normal rounded-md bg-gray-900 px-3 py-2 text-left text-sm font-normal text-white shadow-lg"
+                    className="fixed z-50 w-max max-w-[min(18rem,calc(100vw-2rem))] whitespace-normal rounded-md bg-gray-900 px-3 py-2 text-left text-sm font-normal normal-case tracking-normal text-white shadow-lg"
                 >
                     {lines.map((line, index) => (
                         <span

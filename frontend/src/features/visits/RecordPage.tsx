@@ -329,14 +329,14 @@ function Recorder({
 								<optgroup label="Functional tasks">
 									{FUNCTIONAL_ACTIONS.map((a) => (
 										<option key={a.value} value={a.value}>
-											[Func] {a.name}
+											{a.name}
 										</option>
 									))}
 								</optgroup>
 								<optgroup label="Range of motion">
 									{ROM_ACTIONS.map((a) => (
 										<option key={a.value} value={a.value}>
-											[RoM] {a.name}
+											{a.name}
 										</option>
 									))}
 								</optgroup>

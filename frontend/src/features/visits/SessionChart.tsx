@@ -11,7 +11,8 @@ import {
     YAxis,
 } from 'recharts'
 import { PHASE_BADGE } from '@/features/analyses/annotations'
-import { actionName } from '@/features/visits/actions'
+import { orderActions } from '@/features/visits/actions'
+import { ActionOptions, MetricOptions } from '@/features/visits/SelectOptions'
 import {
     chartSeriesFor,
     formatValue,
@@ -91,23 +92,24 @@ export function SessionChart({ analyses }: { analyses: Analysis[] }) {
     )
 
     const actions = useMemo(
-        () => [...new Set(completed.map((a) => a.action))].sort(),
+        () => orderActions([...new Set(completed.map((a) => a.action))]),
         [completed],
     )
 
     const [selectedAction, setSelectedAction] = useState<string | null>(null)
     const [seriesKey, setSeriesKey] = useState<string | null>(null)
-    const [handFilter, setHandFilter] = useState<HandFilter>('both')
+    const [handFilter] = useState<HandFilter>('both')
 
     const action =
         selectedAction !== null && actions.includes(selectedAction)
             ? selectedAction
             : busiestAction(completed)
 
-    const seriesOptions = useMemo(
-        () => (action === null ? [] : chartSeriesFor(metricsForAction(action))),
+    const sections = useMemo(
+        () => (action === null ? [] : metricsForAction(action)),
         [action],
     )
+    const seriesOptions = useMemo(() => chartSeriesFor(sections), [sections])
     const series =
         seriesOptions.find((s) => s.key === seriesKey) ?? seriesOptions[0] ?? null
 
@@ -164,11 +166,7 @@ export function SessionChart({ analyses }: { analyses: Analysis[] }) {
                         onChange={(e) => setSelectedAction(e.target.value)}
                         className={SELECT_CLASS}
                     >
-                        {actions.map((a) => (
-                            <option key={a} value={a}>
-                                {actionName(a)}
-                            </option>
-                        ))}
+                        <ActionOptions values={actions} />
                     </select>
                 </label>
 
@@ -184,15 +182,11 @@ export function SessionChart({ analyses }: { analyses: Analysis[] }) {
                         onChange={(e) => setSeriesKey(e.target.value)}
                         className={SELECT_CLASS}
                     >
-                        {seriesOptions.map((s) => (
-                            <option key={s.key} value={s.key}>
-                                {s.label}
-                            </option>
-                        ))}
+                        <MetricOptions sections={sections} />
                     </select>
                 </label>
 
-                <label className={FIELD_CLASS}>
+                {/* <label className={FIELD_CLASS}>
                     <span className={FIELD_LABEL_CLASS}>Hand</span>
                     <select
                         value={handFilter}
@@ -203,7 +197,7 @@ export function SessionChart({ analyses }: { analyses: Analysis[] }) {
                         <option value="left">Left</option>
                         <option value="right">Right</option>
                     </select>
-                </label>
+                </label> */}
             </div>
 
             {points.length === 0 ? (

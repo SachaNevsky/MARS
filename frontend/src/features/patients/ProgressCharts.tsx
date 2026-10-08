@@ -14,18 +14,18 @@ import {
 } from 'recharts'
 import { usePatientAnalyses } from '@/features/analyses/api'
 import { useVisits } from '@/features/visits/api'
-import { actionName } from '@/features/visits/actions'
+import { orderActions } from '@/features/visits/actions'
+import { ActionOptions, MetricOptions } from '@/features/visits/SelectOptions'
 import {
 	chartSeriesFor,
 	helpLines,
 	metricsForAction,
 	summaryValue,
 	type Better,
-	type SummaryField,
+	type MetricHelp,
+	type MetricSection,
 } from '@/features/visits/metrics'
 import { HelpButton } from '@/shared/components/HelpButton'
-import { Button } from '@/shared/components/ui/Button'
-import { IconCancel, IconSettings } from '@/shared/components/ui/icons'
 import { formatDate, formatDateTime } from '@/shared/format'
 import type { Analysis, Visit } from '@/types/models'
 
@@ -34,7 +34,6 @@ type HandFilter = 'both' | Hand
 type XMode = 'visit' | 'analysis'
 type Aggregate = 'mean' | 'best'
 type Combine = 'mean' | 'max' | 'min'
-type TimeScale = 'linear' | 'scaled'
 
 const HANDS: Hand[] = ['left', 'right']
 
@@ -50,11 +49,20 @@ const HAND_LABEL: Record<Hand, string> = {
 
 const SELECT_CLASS = 'w-full rounded border border-gray-300 px-3 py-2 text-base'
 const FIELD_CLASS = 'block min-w-0 text-base lg:flex-1'
-const FIELD_LABEL_CLASS = 'mb-1 block truncate font-medium text-gray-700'
+const FIELD_LABEL_CLASS = 'mb-1 flex items-center gap-2 font-medium text-gray-700'
+
+const REPEATS_HELP: MetricHelp = {
+	what: 'How the repeats of an action in one visit become a single point.',
+	read: 'Average uses every repeat; Best uses the best repeat for this metric.',
+}
+
+const SHORT_DATE = new Intl.DateTimeFormat(undefined, {
+	day: 'numeric',
+	month: 'short',
+})
 
 interface ChartPoint {
 	key: string
-	time: number
 	label: string
 	tooltipLabel: string
 	visitId: string
@@ -64,7 +72,6 @@ interface ChartPoint {
 
 interface VisitStart {
 	key: string
-	time: number
 	value: number
 }
 
@@ -81,47 +88,10 @@ function localDate(iso: string): string {
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-const SHORT_DATE = new Intl.DateTimeFormat(undefined, {
-	day: 'numeric',
-	month: 'short',
-})
-
-function parseLocalDate(isoDate: string): Date | null {
-	const [year, month, day] = isoDate.split('-').map(Number)
-	if (!year || !month || !day) return null
-	return new Date(year, month - 1, day, 12)
-}
-
 function shortDate(isoDate: string): string {
-	const date = parseLocalDate(isoDate)
-	return date ? SHORT_DATE.format(date) : isoDate
-}
-
-function localDayAt(time: number, offsetDays: number, hour: number): number {
-	const date = new Date(time)
-	return new Date(
-		date.getFullYear(),
-		date.getMonth(),
-		date.getDate() + offsetDays,
-		hour,
-	).getTime()
-}
-
-function timeAxis(points: ChartPoint[]): {
-	domain: [number, number]
-	ticks: number[]
-} {
-	if (points.length === 0) return { domain: [0, 1], ticks: [] }
-	const times = points.map((p) => p.time)
-	const first = Math.min(...times)
-	const last = Math.max(...times)
-	const ticks = [...new Set(times.map((time) => localDayAt(time, 0, 12)))].sort(
-		(a, b) => a - b,
-	)
-	return {
-		domain: [localDayAt(first, 0, 0), localDayAt(last, 1, 0)],
-		ticks,
-	}
+	const [year, month, day] = isoDate.split('-').map(Number)
+	if (!year || !month || !day) return isoDate
+	return SHORT_DATE.format(new Date(year, month - 1, day))
 }
 
 function buildPoints(
@@ -155,7 +125,6 @@ function buildPoints(
 					index > 0 && localDate(sorted[index - 1].created_at) === day
 				return {
 					key: analysis.id,
-					time: Date.parse(analysis.created_at),
 					label: sameDayAsPrevious ? '' : shortDate(day),
 					tooltipLabel: formatDateTime(analysis.created_at),
 					visitId: analysis.visit_id,
@@ -187,9 +156,6 @@ function buildPoints(
 			const visitDate = visitById.get(visitId)?.date ?? ''
 			return {
 				key: visitId,
-				time:
-					parseLocalDate(visitDate)?.getTime() ??
-					Date.parse(group[0].created_at),
 				label: shortDate(visitDate),
 				tooltipLabel: formatDate(visitDate),
 				visitId,
@@ -209,11 +175,7 @@ function visitStarts(points: ChartPoint[], hands: Hand[]): VisitStart[] {
 			.filter((v): v is number => v !== null)
 		if (values.length === 0) continue
 		seen.add(point.visitId)
-		starts.push({
-			key: point.key,
-			time: point.time,
-			value: Math.max(...values),
-		})
+		starts.push({ key: point.key, value: Math.max(...values) })
 	}
 	return starts
 }
@@ -231,13 +193,11 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 	const analysesQuery = usePatientAnalyses(patientId)
 	const visitsQuery = useVisits(patientId)
 
-	const [settingsOpen, setSettingsOpen] = useState(false)
 	const [selectedAction, setSelectedAction] = useState<string | null>(null)
 	const [seriesKey, setSeriesKey] = useState<string | null>(null)
-	const [xMode, setXMode] = useState<XMode>('visit')
+	const [xMode] = useState<XMode>('visit')
 	const [aggregate, setAggregate] = useState<Aggregate>('mean')
-	const [handFilter, setHandFilter] = useState<HandFilter>('both')
-	const [timeScale, setTimeScale] = useState<TimeScale>('linear')
+	const [handFilter] = useState<HandFilter>('both')
 
 	const completed = useMemo(
 		() =>
@@ -248,7 +208,7 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 	)
 
 	const actions = useMemo(
-		() => [...new Set(completed.map((a) => a.action))].sort(),
+		() => orderActions([...new Set(completed.map((a) => a.action))]),
 		[completed],
 	)
 
@@ -257,10 +217,11 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 			? selectedAction
 			: (actions[0] ?? null)
 
-	const seriesOptions = useMemo(
-		() => (action === null ? [] : chartSeriesFor(metricsForAction(action))),
+	const sections = useMemo(
+		() => (action === null ? [] : metricsForAction(action)),
 		[action],
 	)
+	const seriesOptions = useMemo(() => chartSeriesFor(sections), [sections])
 	const series =
 		seriesOptions.find((s) => s.key === seriesKey) ?? seriesOptions[0] ?? null
 	const activeSeriesKey = series?.key ?? ''
@@ -291,13 +252,6 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 		[points],
 	)
 
-	const pointByTime = useMemo(
-		() => new Map(points.map((p) => [p.time, p])),
-		[points],
-	)
-
-	const scaledAxis = useMemo(() => timeAxis(points), [points])
-
 	const visibleHands = handFilter === 'both' ? HANDS : [handFilter]
 	const starts = visitStarts(points, visibleHands)
 	const floor = belowAxis(points, visibleHands)
@@ -320,74 +274,38 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 	return (
 		<div className="space-y-4">
 			<div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
-				<div className="flex items-end gap-3 lg:contents">
-					<label className="block min-w-0 flex-1 text-base">
-						<span className={FIELD_LABEL_CLASS}>Action</span>
-						<select
-							value={action}
-							onChange={(e) => setSelectedAction(e.target.value)}
-							className={SELECT_CLASS}
-						>
-							{actions.map((a) => (
-								<option key={a} value={a}>
-									{actionName(a)}
-								</option>
-							))}
-						</select>
-					</label>
-					<Button
-						variant="secondary"
-						className="lg:hidden"
-						icon={settingsOpen ? <IconCancel /> : <IconSettings />}
-						onClick={() => setSettingsOpen((s) => !s)}
+				<label className={FIELD_CLASS}>
+					<span className={FIELD_LABEL_CLASS}>Action</span>
+					<select
+						value={action}
+						onChange={(e) => setSelectedAction(e.target.value)}
+						className={SELECT_CLASS}
 					>
-						{settingsOpen ? 'Close' : 'Options'}
-					</Button>
-				</div>
+						<ActionOptions values={actions} />
+					</select>
+				</label>
 
-				<div
-					className={`${settingsOpen ? 'grid' : 'hidden'} gap-4 rounded-lg border border-gray-200 p-4 lg:contents`}
-				>
-					<ChartSettings
-						seriesOptions={seriesOptions}
-						seriesKey={activeSeriesKey}
-						better={better}
-						setSeriesKey={setSeriesKey}
-						xMode={xMode}
-						setXMode={setXMode}
-						aggregate={aggregate}
-						setAggregate={setAggregate}
-						handFilter={handFilter}
-						setHandFilter={setHandFilter}
-					/>
-				</div>
+				<ChartSettings
+					sections={sections}
+					seriesKey={activeSeriesKey}
+					setSeriesKey={setSeriesKey}
+					xMode={xMode}
+					aggregate={aggregate}
+					setAggregate={setAggregate}
+					better={better}
+				/>
 			</div>
 
 			<div className="h-64 sm:h-72 lg:h-96">
 				<ResponsiveContainer width="100%" height="100%">
 					<LineChart data={points}>
 						<CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-						{timeScale === 'scaled' ? (
-							<XAxis
-								dataKey="time"
-								type="number"
-								domain={scaledAxis.domain}
-								ticks={scaledAxis.ticks}
-								tick={{ fontSize: 12 }}
-								tickFormatter={(time: number) =>
-									SHORT_DATE.format(new Date(time))
-								}
-							/>
-						) : (
-							<XAxis
-								dataKey="key"
-								interval={xMode === 'analysis' ? 0 : 'preserveEnd'}
-								tick={{ fontSize: 12 }}
-								tickFormatter={(key: string) =>
-									pointByKey.get(key)?.label ?? ''
-								}
-							/>
-						)}
+						<XAxis
+							dataKey="key"
+							interval={xMode === 'analysis' ? 0 : 'preserveEnd'}
+							tick={{ fontSize: 12 }}
+							tickFormatter={(key: string) => pointByKey.get(key)?.label ?? ''}
+						/>
 						<YAxis
 							tick={{ fontSize: 12 }}
 							width={56}
@@ -399,15 +317,11 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 							}}
 						/>
 						<Tooltip
-							labelFormatter={(label: ReactNode) => {
-								const point =
-									typeof label === 'string'
-										? pointByKey.get(label)
-										: typeof label === 'number'
-											? pointByTime.get(label)
-											: undefined
-								return point?.tooltipLabel ?? label
-							}}
+							labelFormatter={(label: ReactNode) =>
+								typeof label === 'string'
+									? (pointByKey.get(label)?.tooltipLabel ?? label)
+									: label
+							}
 							formatter={(value) =>
 								typeof value === 'number' ? value.toFixed(2) : value
 							}
@@ -417,14 +331,8 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 							<ReferenceLine
 								key={start.key}
 								segment={[
-									{
-										x: timeScale === 'scaled' ? start.time : start.key,
-										y: start.value,
-									},
-									{
-										x: timeScale === 'scaled' ? start.time : start.key,
-										y: floor,
-									},
+									{ x: start.key, y: start.value },
+									{ x: start.key, y: floor },
 								]}
 								stroke="#6b7280"
 								strokeDasharray="2 4"
@@ -445,53 +353,35 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 					</LineChart>
 				</ResponsiveContainer>
 			</div>
-
-			<div className="flex justify-end">
-				<label className="flex items-center gap-2 text-sm text-gray-700">
-					<span className="font-medium">Time axis</span>
-					<select
-						value={timeScale}
-						onChange={(e) => setTimeScale(e.target.value as TimeScale)}
-						className="rounded border border-gray-300 px-2 py-1 text-sm"
-					>
-						<option value="linear">Linear time</option>
-						<option value="scaled">Scaled time</option>
-					</select>
-				</label>
-			</div>
 		</div>
 	)
 }
 
 function ChartSettings({
-	seriesOptions,
+	sections,
 	seriesKey,
 	setSeriesKey,
 	xMode,
-	setXMode,
 	aggregate,
 	setAggregate,
 	better,
-	handFilter,
-	setHandFilter,
 }: {
-	seriesOptions: SummaryField[]
+	sections: MetricSection[]
 	seriesKey: string
 	setSeriesKey: (v: string) => void
 	xMode: XMode
-	setXMode: (v: XMode) => void
 	aggregate: Aggregate
 	setAggregate: (v: Aggregate) => void
 	better: Better | undefined
-	handFilter: HandFilter
-	setHandFilter: (v: HandFilter) => void
 }) {
-	const selectedSeries = seriesOptions.find((s) => s.key === seriesKey)
+	const selectedSeries = chartSeriesFor(sections).find(
+		(s) => s.key === seriesKey,
+	)
 
 	return (
 		<>
 			<label className={FIELD_CLASS}>
-				<span className="mb-1 flex items-center gap-2 font-medium text-gray-700">
+				<span className={FIELD_LABEL_CLASS}>
 					<span className="truncate">Metric</span>
 					{selectedSeries?.help && (
 						<HelpButton
@@ -505,29 +395,20 @@ function ChartSettings({
 					onChange={(e) => setSeriesKey(e.target.value)}
 					className={SELECT_CLASS}
 				>
-					{seriesOptions.map((s) => (
-						<option key={s.key} value={s.key}>
-							{s.label}
-						</option>
-					))}
-				</select>
-			</label>
-
-			<label className={FIELD_CLASS}>
-				<span className={FIELD_LABEL_CLASS}>X axis</span>
-				<select
-					value={xMode}
-					onChange={(e) => setXMode(e.target.value as XMode)}
-					className={SELECT_CLASS}
-				>
-					<option value="visit">Per visit</option>
-					<option value="analysis">Per analysis</option>
+					<MetricOptions sections={sections} />
 				</select>
 			</label>
 
 			{xMode === 'visit' && (
 				<label className={FIELD_CLASS}>
-					<span className={FIELD_LABEL_CLASS}>Combine repeats by</span>
+					<span className={FIELD_LABEL_CLASS}>
+						<span className="truncate">Repeats</span>
+						<HelpButton
+							label="Repeats"
+							lines={helpLines(REPEATS_HELP)}
+							align="end"
+						/>
+					</span>
 					<select
 						value={better ? aggregate : 'mean'}
 						disabled={!better}
@@ -535,27 +416,10 @@ function ChartSettings({
 						className={`${SELECT_CLASS} disabled:bg-gray-100 disabled:text-gray-500`}
 					>
 						<option value="mean">Average</option>
-						{better && (
-							<option value="best">
-								Best ({better === 'higher' ? 'highest' : 'lowest'})
-							</option>
-						)}
+						{better && <option value="best">Best</option>}
 					</select>
 				</label>
 			)}
-
-			<label className={FIELD_CLASS}>
-				<span className={FIELD_LABEL_CLASS}>Hand</span>
-				<select
-					value={handFilter}
-					onChange={(e) => setHandFilter(e.target.value as HandFilter)}
-					className={SELECT_CLASS}
-				>
-					<option value="both">Both hands</option>
-					<option value="left">Left</option>
-					<option value="right">Right</option>
-				</select>
-			</label>
 		</>
 	)
 }
