@@ -39,6 +39,12 @@ import {
 	User,
 	UserPlus,
 	X,
+	LayoutList,
+	ListFilter,
+	NotebookText,
+	Table,
+	Video,
+	Plus
 } from 'lucide-react'
 
 export const ICON_SIZE = 18
@@ -86,3 +92,12 @@ export const IconFlexion = wrap(ArrowUp)
 export const IconExtension = wrap(ArrowDown)
 export const IconAbduction = wrap(MoveHorizontal)
 export const IconHand = wrap(Hand)
+
+export const IconCards = wrap(LayoutList)
+export const IconTable = wrap(Table)
+export const IconNotes = wrap(NotebookText)
+export const IconVideo = wrap(Video)
+export const IconFilter = wrap(ListFilter)
+export const IconSortUp = wrap(ArrowUp)
+export const IconSortDown = wrap(ArrowDown)
+export const IconMore = wrap(Plus)

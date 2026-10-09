@@ -207,11 +207,15 @@ export function SessionChart({ analyses }: { analyses: Analysis[] }) {
             ) : (
                 <div className="h-64 sm:h-72 lg:h-80">
                     <ResponsiveContainer width="100%" height="100%">
-                        <LineChart data={points}>
+                        <LineChart
+                            data={points}
+                            margin={{ top: 8, right: 20, bottom: 5, left: 5 }}
+                        >
                             <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                             <XAxis
                                 dataKey="key"
                                 interval={0}
+                                padding={{ left: 12, right: 12 }}
                                 tick={{ fontSize: 12 }}
                                 tickFormatter={(key: string) => pointByKey.get(key)?.time ?? ''}
                             />

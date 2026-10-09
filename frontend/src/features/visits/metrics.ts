@@ -297,7 +297,7 @@ export function rangeMaxField(row: RangeRow): SummaryField {
 	}
 }
 
-const FUNCTIONAL_TASK_METRICS: MetricSection[] = [
+export const FUNCTIONAL_TASK_METRICS: MetricSection[] = [
 	{ group: 'range', fields: RANGE_ROWS.map(rangeField) },
 	{ group: 'smoothness', fields: [WRIST_MOVEMENT_UNITS] },
 	{ group: 'compensation', fields: [TRUNK_MAX_INCLINATION_CHANGE] },

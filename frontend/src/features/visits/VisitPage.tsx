@@ -5,35 +5,31 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useDeleteVisit, useVisit } from '@/features/visits/api'
 import {
 	useAnalysis,
-	useAnalysisVideo,
 	useDeleteAnalysis,
-	useUpdateAnalysisAnnotations,
 	useVisitAnalyses,
 } from '@/features/analyses/api'
+import { annotationsOf } from '@/features/analyses/annotations'
 import {
-	annotationsOf,
-	type AnalysisAnnotations,
-} from '@/features/analyses/annotations'
-import {
-	AnnotationFields,
 	AnnotationSummary,
 	PhaseBadge,
 } from '@/features/analyses/AnnotationControls'
-import { ApiError } from '@/shared/api/client'
+import {
+	AnalysisVideo,
+	AnnotationEditor,
+} from '@/features/analyses/AnalysisPanels'
 import { actionLabel } from '@/features/visits/actions'
+import { AnalysisTable } from '@/features/visits/AnalysisTable'
 import { ConfirmButton } from '@/shared/components/ConfirmButton'
 import { Button } from '@/shared/components/ui/Button'
 import {
 	IconAssessment,
 	IconBack,
 	IconCamera,
-	IconCancel,
+	IconCards,
 	IconEdit,
 	IconExport,
-	IconHideVideo,
-	IconSave,
 	IconSettings,
-	IconShowVideo,
+	IconTable,
 } from '@/shared/components/ui/icons'
 import { formatDate, formatDateTime } from '@/shared/format'
 import type { Analysis, AnalysisSummary, Visit } from '@/types/models'
@@ -48,6 +44,31 @@ import {
 } from '@/features/visits/metrics'
 import { HelpButton, type TooltipAlign } from '@/shared/components/HelpButton'
 import { SessionChart } from '@/features/visits/SessionChart'
+
+type AnalysisView = 'cards' | 'table'
+
+const VIEW_STORAGE_KEY = 'mars.visit-analysis-view'
+
+const VIEW_OPTIONS: { value: AnalysisView; label: string; icon: ReactNode }[] = [
+	{ value: 'cards', label: 'Cards', icon: <IconCards /> },
+	{ value: 'table', label: 'Table', icon: <IconTable /> },
+]
+
+function readStoredView(): AnalysisView {
+	try {
+		return localStorage.getItem(VIEW_STORAGE_KEY) === 'table' ? 'table' : 'cards'
+	} catch {
+		return 'cards'
+	}
+}
+
+function storeView(view: AnalysisView) {
+	try {
+		localStorage.setItem(VIEW_STORAGE_KEY, view)
+	} catch {
+		return
+	}
+}
 
 export function VisitPage() {
 	const { patientId, visitId } = useParams()
@@ -158,6 +179,12 @@ function AnalysisSection({
 }) {
 	const analysesQuery = useVisitAnalyses(patientId, visitId)
 	const analyses = analysesQuery.data ?? []
+	const [view, setView] = useState<AnalysisView>(readStoredView)
+
+	const chooseView = (next: AnalysisView) => {
+		setView(next)
+		storeView(next)
+	}
 
 	return (
 		<div className="space-y-4">
@@ -174,18 +201,66 @@ function AnalysisSection({
 					No analyses yet. Add a video above to start.
 				</p>
 			) : (
-				<div className="space-y-3">
-					{analyses.map((a) => (
-						<AnalysisCard
-							key={a.id}
+				<>
+					<ViewToggle view={view} onChange={chooseView} />
+					{view === 'table' ? (
+						<AnalysisTable
 							patientId={patientId}
 							visitId={visitId}
-							analysisId={a.id}
-							initial={a}
+							analyses={analyses}
 						/>
-					))}
-				</div>
+					) : (
+						<div className="space-y-3">
+							{analyses.map((a) => (
+								<AnalysisCard
+									key={a.id}
+									patientId={patientId}
+									visitId={visitId}
+									analysisId={a.id}
+									initial={a}
+								/>
+							))}
+						</div>
+					)}
+				</>
 			)}
+		</div>
+	)
+}
+
+function ViewToggle({
+	view,
+	onChange,
+}: {
+	view: AnalysisView
+	onChange: (view: AnalysisView) => void
+}) {
+	return (
+		<div
+			role="group"
+			aria-label="Results layout"
+			className="grid grid-cols-2 overflow-hidden rounded-md border border-gray-300 bg-white"
+		>
+			{VIEW_OPTIONS.map((option, index) => {
+				const selected = option.value === view
+				return (
+					<button
+						key={option.value}
+						type="button"
+						aria-pressed={selected}
+						onClick={() => onChange(option.value)}
+						className={`inline-flex items-center justify-center gap-2 px-3 py-2 text-base font-medium transition-colors sm:text-lg ${index > 0 ? 'border-l border-gray-300' : ''} ${selected
+							? 'bg-purple-200 text-purple-900'
+							: 'text-gray-700 hover:bg-gray-50'
+							}`}
+					>
+						<span aria-hidden className="shrink-0">
+							{option.icon}
+						</span>
+						{option.label}
+					</button>
+				)
+			})}
 		</div>
 	)
 }
@@ -314,106 +389,6 @@ function AnalysisCard({
 					patientId={patientId}
 					visitId={visitId}
 					analysisId={analysis.id}
-				/>
-			)}
-		</div>
-	)
-}
-
-function AnnotationEditor({
-	patientId,
-	visitId,
-	analysis,
-	onDone,
-}: {
-	patientId: string
-	visitId: string
-	analysis: Analysis
-	onDone: () => void
-}) {
-	const [draft, setDraft] = useState<AnalysisAnnotations>(() =>
-		annotationsOf(analysis),
-	)
-	const update = useUpdateAnalysisAnnotations(patientId, visitId)
-
-	const error =
-		update.error instanceof ApiError
-			? update.error.message
-			: update.isError
-				? 'Could not save. Try again.'
-				: null
-
-	return (
-		<div className="mb-3 space-y-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-			<AnnotationFields value={draft} onChange={setDraft} />
-			{error && <p className="text-base text-red-600">{error}</p>}
-			<div className="flex justify-end gap-2">
-				<Button
-					variant="secondary"
-					icon={<IconCancel />}
-					onClick={onDone}
-					disabled={update.isPending}
-				>
-					Cancel
-				</Button>
-				<Button
-					variant="primary"
-					icon={<IconSave />}
-					onClick={() =>
-						update.mutate(
-							{ analysisId: analysis.id, annotations: draft },
-							{ onSuccess: onDone },
-						)
-					}
-					disabled={update.isPending}
-				>
-					{update.isPending ? 'Saving...' : 'Save'}
-				</Button>
-			</div>
-		</div>
-	)
-}
-
-function AnalysisVideo({
-	patientId,
-	visitId,
-	analysisId,
-}: {
-	patientId: string
-	visitId: string
-	analysisId: string
-}) {
-	const [visible, setVisible] = useState(false)
-	const { data: url, isLoading, isError } = useAnalysisVideo(
-		patientId,
-		visitId,
-		analysisId,
-		visible,
-	)
-
-	return (
-		<div className="mt-3 space-y-2">
-			<Button
-				variant="secondary"
-				icon={visible ? <IconHideVideo /> : <IconShowVideo />}
-				onClick={() => setVisible((v) => !v)}
-			>
-				{visible ? 'Hide video' : 'View video'}
-			</Button>
-
-			{visible && isLoading && (
-				<p className="text-base text-gray-500">Loading video...</p>
-			)}
-			{visible && isError && (
-				<p className="text-base text-red-600">Could not load the video.</p>
-			)}
-			{visible && url && (
-				<video
-					src={url}
-					controls
-					playsInline
-					preload="metadata"
-					className="block max-h-[45vh] w-full rounded-lg bg-black object-contain sm:max-h-[55vh]"
 				/>
 			)}
 		</div>
@@ -594,7 +569,7 @@ function MetricList({
 									/>
 								</dt>
 								<dd className="text-lg font-semibold tabular-nums text-gray-900">
-									{formatValue(summaryValue(summary, field.key))}
+									{formatValue(summaryValue(summary, field.key), field.unit)}
 								</dd>
 							</div>
 						))}
