@@ -31,7 +31,7 @@ import {
 	IconSettings,
 	IconTable,
 } from '@/shared/components/ui/icons'
-import { formatDate, formatDateTime } from '@/shared/format'
+import { formatDate, formatDateTime, fullName } from '@/shared/format'
 import type { Analysis, AnalysisSummary, Visit } from '@/types/models'
 import {
 	formatValue,
@@ -44,6 +44,8 @@ import {
 } from '@/features/visits/metrics'
 import { HelpButton, type TooltipAlign } from '@/shared/components/HelpButton'
 import { SessionChart } from '@/features/visits/SessionChart'
+import { usePatient } from '@/features/patients/api'
+import { StickyBanner, useScrolledPast } from '@/shared/components/StickyBanner'
 
 type AnalysisView = 'cards' | 'table'
 
@@ -113,46 +115,55 @@ function VisitLoader({
 function VisitEditor({ patientId, visit }: { patientId: string; visit: Visit }) {
 	const navigate = useNavigate()
 	const deleteVisit = useDeleteVisit(patientId)
+	const { data: patient } = usePatient(patientId)
+	const { markerRef, past } = useScrolledPast()
+
+	const visitLabel = `${formatDate(visit.date)} Visit`
 
 	return (
-		<div className="space-y-4">
-			<BackLink patientId={patientId} />
+		<>
+			<StickyBanner visible={past} tone="green">
+				{patient ? `${fullName(patient)} - ${visitLabel}` : visitLabel}
+			</StickyBanner>
+			<div className="space-y-4">
+				<BackLink patientId={patientId} />
 
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-				<h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
-					Visit · {formatDate(visit.date)}
-				</h1>
-				<div className="flex flex-wrap items-center gap-2">
-					<Button
-						variant="primary"
-						icon={<IconExport />}
-						onClick={() =>
-							navigate(`/patients/${patientId}/export?visitId=${visit.id}`)
-						}
-					>
-						Export visit data
-					</Button>
-					<ConfirmButton
-						label="Delete visit"
-						confirmLabel="Delete visit"
-						onConfirm={() =>
-							deleteVisit.mutate(visit.id, {
-								onSuccess: () => navigate(`/patients/${patientId}`),
-							})
-						}
-						pending={deleteVisit.isPending}
-						pendingLabel="Deleting..."
-					/>
+				<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+					<h1 className="text-xl font-bold text-gray-900 sm:text-2xl">
+						Visit · {formatDate(visit.date)}
+					</h1>
+					<div className="flex flex-wrap items-center gap-2">
+						<Button
+							variant="primary"
+							icon={<IconExport />}
+							onClick={() =>
+								navigate(`/patients/${patientId}/export?visitId=${visit.id}`)
+							}
+						>
+							Export visit data
+						</Button>
+						<ConfirmButton
+							label="Delete visit"
+							confirmLabel="Delete visit"
+							onConfirm={() =>
+								deleteVisit.mutate(visit.id, {
+									onSuccess: () => navigate(`/patients/${patientId}`),
+								})
+							}
+							pending={deleteVisit.isPending}
+							pendingLabel="Deleting..."
+						/>
+					</div>
 				</div>
+
+				<p className="text-sm text-gray-500">
+					Created {formatDateTime(visit.created_at)}
+				</p>
+				<div ref={markerRef} />
+				<hr className="border-gray-200" />
+				<AnalysisSection patientId={patientId} visitId={visit.id} />
 			</div>
-
-			<p className="text-sm text-gray-500">
-				Created {formatDateTime(visit.created_at)}
-			</p>
-
-			<hr className="border-gray-200" />
-			<AnalysisSection patientId={patientId} visitId={visit.id} />
-		</div>
+		</>
 	)
 }
 

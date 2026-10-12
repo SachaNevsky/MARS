@@ -303,16 +303,22 @@ export const FUNCTIONAL_TASK_METRICS: MetricSection[] = [
 	{ group: 'compensation', fields: [TRUNK_MAX_INCLINATION_CHANGE] },
 ]
 
-function rangeOfMotionTask(row: RangeRow): MetricSection[] {
-	return [{ group: 'range', fields: [rangeField(row)] }]
+type JointEnd = 'max' | 'min'
+
+function rangeOfMotionTask(row: RangeRow, end: JointEnd): MetricSection[] {
+	const field: SummaryField =
+		end === 'max'
+			? { ...rangeMaxField(row), better: 'higher' }
+			: { ...rangeMinField(row), better: 'lower' }
+	return [{ group: 'range', fields: [field] }]
 }
 
 const ACTION_METRICS: Record<string, MetricSection[]> = {
-	shoulder_flexion: rangeOfMotionTask(SHOULDER_FLEXION_RANGE),
-	shoulder_extension: rangeOfMotionTask(SHOULDER_FLEXION_RANGE),
-	shoulder_abduction: rangeOfMotionTask(SHOULDER_ABDUCTION_RANGE),
-	elbow_flexion: rangeOfMotionTask(ELBOW_FLEXION_RANGE),
-	elbow_extension: rangeOfMotionTask(ELBOW_FLEXION_RANGE),
+	shoulder_flexion: rangeOfMotionTask(SHOULDER_FLEXION_RANGE, 'max'),
+	shoulder_extension: rangeOfMotionTask(SHOULDER_FLEXION_RANGE, 'min'),
+	shoulder_abduction: rangeOfMotionTask(SHOULDER_ABDUCTION_RANGE, 'max'),
+	elbow_flexion: rangeOfMotionTask(ELBOW_FLEXION_RANGE, 'max'),
+	elbow_extension: rangeOfMotionTask(ELBOW_FLEXION_RANGE, 'min'),
 }
 
 export function metricsForAction(action: string): MetricSection[] {

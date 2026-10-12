@@ -14,7 +14,7 @@ import {
 } from 'recharts'
 import { usePatientAnalyses } from '@/features/analyses/api'
 import { useVisits } from '@/features/visits/api'
-import { orderActions } from '@/features/visits/actions'
+import { isSelectableAction, orderActions } from '@/features/visits/actions'
 import { ActionOptions, MetricOptions } from '@/features/visits/SelectOptions'
 import {
 	chartSeriesFor,
@@ -208,7 +208,10 @@ export function ProgressCharts({ patientId }: { patientId: string }) {
 	)
 
 	const actions = useMemo(
-		() => orderActions([...new Set(completed.map((a) => a.action))]),
+		() =>
+			orderActions([...new Set(completed.map((a) => a.action))]).filter(
+				isSelectableAction,
+			),
 		[completed],
 	)
 

@@ -19,6 +19,7 @@ export interface ActionOption {
 	name: string
 	category: ActionCategory
 	icon: ReactNode
+	hidden?: boolean
 }
 
 const PREFIX: Record<ActionCategory, string> = {
@@ -74,6 +75,7 @@ export const ACTIONS: ActionOption[] = [
 		name: 'Shoulder extension',
 		category: 'rom',
 		icon: <IconExtension />,
+		hidden: true,
 	},
 	{
 		value: 'shoulder_abduction',
@@ -92,6 +94,7 @@ export const ACTIONS: ActionOption[] = [
 		name: 'Elbow extension',
 		category: 'rom',
 		icon: <IconExtension />,
+		hidden: true,
 	},
 ]
 
@@ -108,9 +111,13 @@ export function actionIcon(value: string): ReactNode {
 }
 
 export const FUNCTIONAL_ACTIONS = ACTIONS.filter(
-	(a) => a.category === 'functional',
+	(a) => a.category === 'functional' && !a.hidden,
 )
-export const ROM_ACTIONS = ACTIONS.filter((a) => a.category === 'rom')
+export const ROM_ACTIONS = ACTIONS.filter((a) => a.category === 'rom' && !a.hidden)
+
+export function isSelectableAction(value: string): boolean {
+	return ACTIONS.find((a) => a.value === value)?.hidden !== true
+}
 
 export function actionName(value: string): string {
 	return ACTIONS.find((a) => a.value === value)?.name ?? value

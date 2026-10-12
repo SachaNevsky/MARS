@@ -166,11 +166,11 @@ export function AppLayout() {
         </header>
 
         <main
-          className={`flex-1 overflow-auto bg-stone-100 p-4 sm:p-6 lg:px-6 2xl:px-10 ${wideContent ? 'min-[1840px]:pr-64' : '2xl:pr-64'
+          className={`flex-1 overflow-auto bg-stone-100 p-4 sm:p-6 lg:px-6 ${wideContent ? 'min-[1952px]:pr-64' : '2xl:pr-64'
             }`}
         >
           <div
-            className={`mx-auto w-full ${wideContent ? 'max-w-7xl' : 'max-w-5xl'}`}
+            className={`mx-auto w-full ${wideContent ? 'max-w-[88rem]' : 'max-w-5xl'}`}
           >
             <Outlet />
           </div>

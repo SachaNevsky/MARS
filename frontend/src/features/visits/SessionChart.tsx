@@ -103,7 +103,7 @@ export function SessionChart({ analyses }: { analyses: Analysis[] }) {
     const action =
         selectedAction !== null && actions.includes(selectedAction)
             ? selectedAction
-            : busiestAction(completed)
+            : busiestAction(completed.filter((a) => actions.includes(a.action)))
 
     const sections = useMemo(
         () => (action === null ? [] : metricsForAction(action)),

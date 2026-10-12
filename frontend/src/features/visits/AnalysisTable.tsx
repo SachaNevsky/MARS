@@ -27,6 +27,7 @@ import {
     helpLines,
     METRIC_GROUPS,
     metricsForAction,
+    RANGE_ROWS,
     summaryValue,
     type MetricGroup,
     type SummaryField,
@@ -48,6 +49,7 @@ import {
     IconVideo,
 } from '@/shared/components/ui/icons'
 import type { Analysis, AnalysisPhase } from '@/types/models'
+import { ActionOptions } from '@/features/visits/SelectOptions'
 
 type FilterColumn = 'action' | 'hand' | 'phase'
 type SortDirection = 1 | -1
@@ -148,6 +150,35 @@ function metricKeysFor(action: string): Set<string> {
     )
 }
 
+interface CellValue {
+    value: number | null
+    tag?: string
+}
+
+function cellValue(analysis: Analysis, column: SummaryField): CellValue | null {
+    const fields = metricsForAction(analysis.action).flatMap((s) => s.fields)
+    const summary = analysis.result?.summary_json
+    const row = RANGE_ROWS.find((r) => r.romKey === column.key)
+    if (fields.some((f) => f.key === column.key)) {
+        return {
+            value: summaryValue(summary, column.key),
+            ...(row ? { tag: 'range' } : {}),
+        }
+    }
+    const end = row
+        ? fields.find((f) => f.key === row.maxKey || f.key === row.minKey)
+        : undefined
+    if (!row || !end) return null
+    return {
+        value: summaryValue(summary, end.key),
+        tag: end.key === row.maxKey ? 'max' : 'min',
+    }
+}
+
+function columnLabel(field: SummaryField): string {
+    return RANGE_ROWS.find((r) => r.romKey === field.key)?.label ?? field.label
+}
+
 function metricSorts(field: SummaryField): SortOption[] {
     return [
         { key: field.key, direction: -1, label: 'Highest first' },
@@ -206,8 +237,8 @@ export function AnalysisTable({
     analyses: Analysis[]
 }) {
     const [sort, setSort] = useState<SortState>(DEFAULT_SORT)
-    const [excluded, setExcluded] =
-        useState<Record<FilterColumn, string[]>>(NO_FILTERS)
+    const [excluded, setExcluded] = useState<Record<FilterColumn, string[]>>(NO_FILTERS)
+    const [actionFilter, setActionFilter] = useState<string | null>(null)
     const [panels, setPanels] = useState<Record<string, RowPanel>>({})
 
     const filterOptions = useMemo<Record<FilterColumn, string[]>>(
@@ -221,19 +252,33 @@ export function AnalysisTable({
         [analyses],
     )
 
+    const selectedAction =
+        actionFilter !== null && filterOptions.action.includes(actionFilter)
+            ? actionFilter
+            : null
+
     const rows = useMemo(
         () =>
             analyses
-                .filter((a) =>
-                    FILTER_COLUMNS.every(
-                        (column) => !excluded[column].includes(filterValue(a, column)),
-                    ),
+                .filter(
+                    (a) =>
+                        (selectedAction === null || a.action === selectedAction) &&
+                        FILTER_COLUMNS.every(
+                            (column) => !excluded[column].includes(filterValue(a, column)),
+                        ),
                 )
                 .sort((a, b) => compareAnalyses(a, b, sort)),
-        [analyses, excluded, sort],
+        [analyses, selectedAction, excluded, sort],
     )
 
-    const filtering = FILTER_COLUMNS.some((column) => excluded[column].length > 0)
+    const filtering =
+        selectedAction !== null ||
+        FILTER_COLUMNS.some((column) => excluded[column].length > 0)
+
+    const clearFilters = () => {
+        setActionFilter(null)
+        setExcluded(NO_FILTERS)
+    }
 
     const toggleFilter = (column: FilterColumn, value: string) =>
         setExcluded((current) => ({
@@ -260,7 +305,7 @@ export function AnalysisTable({
                 {filtering && (
                     <button
                         type="button"
-                        onClick={() => setExcluded(NO_FILTERS)}
+                        onClick={clearFilters}
                         className="text-blue-700 hover:underline"
                     >
                         Clear filters
@@ -272,7 +317,20 @@ export function AnalysisTable({
                 <table className="w-full min-w-[40rem] table-auto border-collapse lg:min-w-[48rem] 2xl:min-w-[60rem]">
                     <thead>
                         <tr>
-                            <th colSpan={FILTER_COLUMNS.length} />
+                            <th
+                                colSpan={FILTER_COLUMNS.length}
+                                className="px-1.5 pt-2 text-left align-bottom font-normal lg:px-2 2xl:px-3"
+                            >
+                                <select
+                                    aria-label="Filter by action"
+                                    value={selectedAction ?? ''}
+                                    onChange={(e) => setActionFilter(e.target.value || null)}
+                                    className={`w-full min-w-0 rounded border border-gray-300 bg-white px-2 py-1 text-gray-800 ${TEXT}`}
+                                >
+                                    <option value="">All actions</option>
+                                    <ActionOptions values={filterOptions.action} />
+                                </select>
+                            </th>
                             {SECTIONS.map((section) => (
                                 <th
                                     key={section.group}
@@ -304,12 +362,16 @@ export function AnalysisTable({
                                         options={COLUMN_SORTS[column]}
                                         sort={sort}
                                         onSort={setSort}
-                                        filter={{
-                                            values: filterOptions[column],
-                                            excluded: excluded[column],
-                                            label: (value) => filterLabel(column, value),
-                                            onToggle: (value) => toggleFilter(column, value),
-                                        }}
+                                        filter={
+                                            column === 'action'
+                                                ? undefined
+                                                : {
+                                                    values: filterOptions[column],
+                                                    excluded: excluded[column],
+                                                    label: (value) => filterLabel(column, value),
+                                                    onToggle: (value) => toggleFilter(column, value),
+                                                }
+                                        }
                                     />
                                 </th>
                             ))}
@@ -321,7 +383,7 @@ export function AnalysisTable({
                                 >
                                     <span className="flex flex-col items-end gap-1 min-[1320px]:inline-flex min-[1320px]:flex-row min-[1320px]:gap-1.5">
                                         <HeaderMenu
-                                            title={field.label}
+                                            title={columnLabel(field)}
                                             align="end"
                                             options={metricSorts(field)}
                                             sort={sort}
@@ -384,7 +446,6 @@ function AnalysisRows({
     onPanel: (panel: RowPanel | null) => void
 }) {
     const deleteAnalysis = useDeleteAnalysis(patientId, visitId)
-    const metricKeys = metricKeysFor(analysis.action)
     const canPlay = analysis.keep_video && analysis.status === 'complete'
     const time = TIME_FORMAT.format(new Date(analysis.created_at))
 
@@ -418,14 +479,7 @@ function AnalysisRows({
                             key={field.key}
                             className={`text-right font-semibold tabular-nums text-gray-900 ${PAD} ${TEXT} ${GROUP_STARTS.has(field.key) ? 'border-l border-gray-200' : ''}`}
                         >
-                            {metricKeys.has(field.key) ? (
-                                formatValue(
-                                    summaryValue(analysis.result?.summary_json, field.key),
-                                    field.unit,
-                                )
-                            ) : (
-                                <span className="font-normal text-gray-300">-</span>
-                            )}
+                            <MetricCell cell={cellValue(analysis, field)} unit={field.unit} />
                         </td>
                     ))
                 ) : (
@@ -492,6 +546,22 @@ function AnalysisRows({
                         />
                     </td>
                 </tr>
+            )}
+        </>
+    )
+}
+
+function MetricCell({ cell, unit }: { cell: CellValue | null; unit?: string }) {
+    if (cell === null) {
+        return <span className="font-normal text-gray-300">-</span>
+    }
+    return (
+        <>
+            <span className="block">{formatValue(cell.value, unit)}</span>
+            {cell.tag && (
+                <span className="block text-[0.75em] font-normal leading-tight text-gray-500">
+                    {cell.tag}
+                </span>
             )}
         </>
     )
