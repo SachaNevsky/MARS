@@ -66,24 +66,27 @@ THRESHOLDS: dict[str, float] = {
 
 DEFINITIONS: dict[str, str] = {
     "shoulder flexion rom deg": (
-        "How far the arm moved forwards and backwards in total during the task."
+        "Maximum minus minimum sagittal-plane shoulder flexion/extension angle "
+        "over the trial."
     ),
     "shoulder abduction rom deg": (
-        "How far the arm moved out to the side and back in total during the task."
+        "Maximum minus minimum frontal-plane shoulder abduction/adduction angle "
+        "over the trial."
     ),
     "elbow flexion rom deg": (
-        "How much the elbow bent and straightened in total during the task."
+        "Maximum minus minimum elbow flexion/extension angle over the trial."
     ),
     "wrist movement units": (
-        "The number of separate speed-ups and slow-downs of the hand. A smooth "
-        "reach has only one or two."
+        "Number of wrist speed peaks above threshold, at least 150 ms apart, "
+        "across the trial."
     ),
     "trunk max angular displacement deg": (
-        "The most the upper body leaned away from its starting position."
+        "Largest absolute change in trunk inclination from the starting trunk "
+        "orientation."
     ),
-    "shoulder flexion max deg": "The furthest forward and up the arm was raised.",
-    "shoulder abduction max deg": "The furthest the arm was raised out to the side.",
-    "elbow flexion max deg": "The most the elbow bent.",
+    "shoulder flexion max deg": "Peak sagittal-plane shoulder flexion angle.",
+    "shoulder abduction max deg": "Peak frontal-plane shoulder abduction angle.",
+    "elbow flexion max deg": "Peak elbow flexion angle.",
 }
 
 

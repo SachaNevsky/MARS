@@ -57,6 +57,7 @@ export const FUNCTIONAL_METRIC_FIELDS = chartSeriesFor(FUNCTIONAL_TASK_METRICS)
 export const FUNCTIONAL_METRIC_KEYS = FUNCTIONAL_METRIC_FIELDS.map((f) => f.key)
 export const FUNCTIONAL_ACTION_VALUES = FUNCTIONAL_ACTIONS.map((a) => a.value)
 export const ROM_ACTION_VALUES = ROM_ACTIONS.map((a) => a.value)
+export const ALL_EXPORT_ACTIONS = [...FUNCTIONAL_ACTION_VALUES, ...ROM_ACTION_VALUES]
 
 export const SUMMARY_MAX_LENGTH = 600
 export const ACTION_COMMENT_MAX_LENGTH = 300
@@ -66,6 +67,7 @@ export interface ExportPreferences {
 	scopeKind: ScopeKind
 	rangePick: RangePick
 	metrics: string[]
+	excludedActions: string[]
 	includeUnaffected: boolean
 	trendValue: TrendValue
 	showPost: boolean
@@ -83,6 +85,7 @@ export function defaultPreferences(audience: ExportAudience): ExportPreferences 
 		scopeKind: 'range',
 		rangePick: 'whole',
 		metrics: [...FUNCTIONAL_METRIC_KEYS],
+		excludedActions: [],
 		includeUnaffected: true,
 		trendValue: 'pre',
 		showPost: true,
@@ -113,6 +116,11 @@ export function isFunctionalAction(value: string): boolean {
 
 const STORAGE_PREFIX = 'mars.export-preferences.'
 const STORAGE_VERSION = 1
+const NO_USER_KEY = 'this-device'
+
+function storageKey(userId: string | null): string {
+	return STORAGE_PREFIX + (userId ?? NO_USER_KEY)
+}
 const EXPORT_AUDIENCES: ExportAudience[] = ['session', 'handover', 'progress']
 
 export interface StoredPreferences {
@@ -146,11 +154,15 @@ function parsePreferences(
 	const metrics = savedMetrics
 		? FUNCTIONAL_METRIC_KEYS.filter((key) => savedMetrics.includes(key))
 		: defaults.metrics
+	const savedExcluded: unknown[] = Array.isArray(value.excludedActions)
+		? value.excludedActions
+		: []
 	const scopeKinds: ScopeKind[] = audience === 'session' ? ['visit'] : ['visit', 'range']
 	return {
 		scopeKind: pick(value.scopeKind, scopeKinds, defaults.scopeKind),
 		rangePick: pick(value.rangePick, RANGE_PICKS.map((p) => p.value), defaults.rangePick),
 		metrics: metrics.length > 0 ? metrics : defaults.metrics,
+		excludedActions: ALL_EXPORT_ACTIONS.filter((a) => savedExcluded.includes(a)),
 		includeUnaffected: bool(value.includeUnaffected, defaults.includeUnaffected),
 		trendValue: pick<TrendValue>(value.trendValue, ['pre', 'best'], defaults.trendValue),
 		showPost: bool(value.showPost, defaults.showPost),
@@ -164,11 +176,13 @@ function parsePreferences(
 	}
 }
 
-/** Reads this user's saved preferences; anything unreadable is ignored. */
+/**
+ * Reads the saved preferences for this user, or for this device when nobody
+ * is signed in. Anything unreadable is ignored.
+ */
 export function loadPreferences(userId: string | null): StoredPreferences | null {
-	if (userId === null) return null
 	try {
-		const raw = localStorage.getItem(STORAGE_PREFIX + userId)
+		const raw = localStorage.getItem(storageKey(userId))
 		if (raw === null) return null
 		const data: unknown = JSON.parse(raw)
 		if (!isRecord(data) || data.version !== STORAGE_VERSION) return null
@@ -186,10 +200,9 @@ export function loadPreferences(userId: string | null): StoredPreferences | null
 }
 
 export function savePreferences(userId: string | null, stored: StoredPreferences) {
-	if (userId === null) return
 	try {
 		localStorage.setItem(
-			STORAGE_PREFIX + userId,
+			storageKey(userId),
 			JSON.stringify({ version: STORAGE_VERSION, ...stored }),
 		)
 	} catch {
@@ -334,5 +347,3 @@ export function buildRequest(
 		timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 	}
 }
-
-export const ALL_EXPORT_ACTIONS = [...FUNCTIONAL_ACTION_VALUES, ...ROM_ACTION_VALUES]

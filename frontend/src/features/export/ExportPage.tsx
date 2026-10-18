@@ -146,7 +146,7 @@ function ExportForm({
 
 	const [stored] = useState(() => loadPreferences(userId))
 	const [audience, setAudience] = useState<ExportAudience>(
-		requestedVisit ? 'session' : (stored?.lastAudience ?? 'handover'),
+		stored?.lastAudience ?? (requestedVisit ? 'session' : 'handover'),
 	)
 	const [preferences, setPreferences] = useState<PreferencesByAudience>(() => {
 		const initial = (a: ExportAudience) =>
@@ -157,7 +157,6 @@ function ExportForm({
 		requestedVisit?.id ?? latestVisit?.id ?? null,
 	)
 	const [customRange, setCustomRange] = useState<DateRange | null>(() => wholeStay(visits))
-	const [excluded, setExcluded] = useState<Set<string>>(new Set())
 	const [overrides, setOverrides] = useState<Record<string, string[]>>({})
 	const [expanded, setExpanded] = useState<Set<string>>(new Set())
 	const [comments, setComments] = useState<Record<string, string>>({})
@@ -204,6 +203,7 @@ function ExportForm({
 		arms(affectedSide, prefs.includeUnaffected),
 	)
 	const countOf = (action: string) => counts.get(action) ?? 0
+	const excluded = new Set(prefs.excludedActions)
 	const selectedActions = ALL_EXPORT_ACTIONS.filter(
 		(a) => countOf(a) > 0 && !excluded.has(a),
 	)
@@ -222,22 +222,20 @@ function ExportForm({
 	}
 	const reasons = blockingReasons(selection)
 
-	const setActionChecked = (action: string, checked: boolean) =>
-		setExcluded((prev) => {
-			const next = new Set(prev)
-			if (checked) next.delete(action)
-			else next.add(action)
-			return next
-		})
-	const setGroupChecked = (values: string[], checked: boolean) =>
-		setExcluded((prev) => {
-			const next = new Set(prev)
+	const setExcludedActions = (values: string[], exclude: boolean) =>
+		setPreferences((prev) => {
+			const next = new Set(prev[audience].excludedActions)
 			for (const value of values) {
-				if (checked) next.delete(value)
-				else next.add(value)
+				if (exclude) next.add(value)
+				else next.delete(value)
 			}
-			return next
+			const excludedActions = ALL_EXPORT_ACTIONS.filter((a) => next.has(a))
+			return { ...prev, [audience]: { ...prev[audience], excludedActions } }
 		})
+	const setActionChecked = (action: string, checked: boolean) =>
+		setExcludedActions([action], !checked)
+	const setGroupChecked = (values: string[], checked: boolean) =>
+		setExcludedActions(values, !checked)
 	const toggleExpanded = (action: string) =>
 		setExpanded((prev) => {
 			const next = new Set(prev)
@@ -250,7 +248,6 @@ function ExportForm({
 
 	const resetAudience = () => {
 		setPreferences((prev) => ({ ...prev, [audience]: defaultPreferences(audience) }))
-		setExcluded(new Set())
 		setOverrides({})
 		setExpanded(new Set())
 	}
@@ -339,13 +336,12 @@ function ExportForm({
 						return (
 							<label
 								key={option.value}
-								className={`flex items-start gap-2 rounded-md border px-3 py-2 ${
-									value === null
+								className={`flex items-start gap-2 rounded-md border px-3 py-2 ${value === null
 										? 'cursor-not-allowed border-gray-200 opacity-60'
 										: selected
 											? 'cursor-pointer border-blue-600 bg-blue-50'
 											: 'cursor-pointer border-gray-300'
-								}`}
+									}`}
 							>
 								<input
 									type="radio"
@@ -425,11 +421,10 @@ function ExportForm({
 										type="button"
 										aria-pressed={prefs.rangePick === option.value}
 										onClick={() => update({ rangePick: option.value })}
-										className={`px-3 py-1.5 text-base ${index > 0 ? 'border-l border-gray-300' : ''} ${
-											prefs.rangePick === option.value
+										className={`px-3 py-1.5 text-base ${index > 0 ? 'border-l border-gray-300' : ''} ${prefs.rangePick === option.value
 												? 'bg-blue-50 font-semibold text-blue-800'
 												: 'bg-white text-gray-700 hover:bg-gray-50'
-										}`}
+											}`}
 									>
 										{option.label}
 									</button>
