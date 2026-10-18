@@ -28,16 +28,16 @@ export const SHOULDER_FLEXION_RANGE: RangeRow = {
 	romKey: 'shoulder flexion rom deg',
 	help: {
 		min: {
-			what: 'The furthest back the arm went (negative means behind the body).',
-			read: 'Lower means the arm reached further back.',
+			what: 'Minimum sagittal-plane shoulder angle; negative values are extension.',
+			read: 'Lower means more shoulder extension was reached.',
 		},
 		max: {
-			what: 'The furthest forward and up the arm went.',
-			read: 'Higher means the arm was raised further forward.',
+			what: 'Peak sagittal-plane shoulder flexion angle.',
+			read: 'Higher means more shoulder flexion was reached.',
 		},
 		range: {
-			what: 'How far the arm moved forwards and backwards in total.',
-			read: 'Higher is better: a larger forward and backward movement at the shoulder.',
+			what: 'Maximum minus minimum sagittal-plane shoulder flexion/extension angle over the trial.',
+			read: 'Higher is better: greater sagittal shoulder excursion.',
 		},
 	},
 }
@@ -49,16 +49,16 @@ export const SHOULDER_ABDUCTION_RANGE: RangeRow = {
 	romKey: 'shoulder abduction rom deg',
 	help: {
 		min: {
-			what: 'The closest the arm came to the side of the body.',
-			read: 'Lower means the arm came closer to, or across, the body.',
+			what: 'Minimum frontal-plane shoulder angle; negative values are adduction past neutral.',
+			read: 'Lower means more shoulder adduction was reached.',
 		},
 		max: {
-			what: 'The furthest the arm moved out to the side.',
-			read: 'Higher means the arm was raised further out to the side.',
+			what: 'Peak frontal-plane shoulder abduction angle.',
+			read: 'Higher means more shoulder abduction was reached.',
 		},
 		range: {
-			what: 'How far the arm moved out to the side and back in total.',
-			read: 'Higher is better: a larger sideways movement at the shoulder.',
+			what: 'Maximum minus minimum frontal-plane shoulder abduction/adduction angle over the trial.',
+			read: 'Higher is better: greater frontal-plane shoulder excursion.',
 		},
 	},
 }
@@ -70,16 +70,16 @@ export const ELBOW_FLEXION_RANGE: RangeRow = {
 	romKey: 'elbow flexion rom deg',
 	help: {
 		min: {
-			what: 'The straightest the elbow got.',
-			read: 'Lower means the elbow straightened more (0 is fully straight).',
+			what: 'Minimum elbow flexion angle; 0 is full extension.',
+			read: 'Lower means the elbow came closer to full extension.',
 		},
 		max: {
-			what: 'The most the elbow bent.',
-			read: 'Higher means the elbow bent more.',
+			what: 'Peak elbow flexion angle.',
+			read: 'Higher means more elbow flexion was reached.',
 		},
 		range: {
-			what: 'How much the elbow bent and straightened in total.',
-			read: 'Higher is better: a larger elbow movement.',
+			what: 'Maximum minus minimum elbow flexion/extension angle over the trial.',
+			read: 'Higher is better: greater elbow excursion.',
 		},
 	},
 }
@@ -105,8 +105,8 @@ const WRIST_MOVEMENT_UNITS: SummaryField = {
 	label: 'Wrist movement units',
 	better: 'lower',
 	help: {
-		what: 'The number of separate speed-ups and slow-downs of the hand.',
-		read: 'Lower is better: a smooth reach has only one or two.',
+		what: 'Number of wrist speed peaks above threshold, at least 150 ms apart, across the trial.',
+		read: 'Lower is better: fewer sub-movements, so a smoother, less fragmented reach.',
 	},
 }
 const WRIST_ZERO_CROSSINGS: SummaryField = {
@@ -114,8 +114,8 @@ const WRIST_ZERO_CROSSINGS: SummaryField = {
 	label: 'Wrist acceleration zero crossings',
 	better: 'lower',
 	help: {
-		what: 'How often the hand switched between speeding up and slowing down.',
-		read: 'Lower is better: fewer switches means a steadier movement.',
+		what: 'Number of sign changes in wrist acceleration across the trial.',
+		read: 'Lower is better: fewer corrective accelerations.',
 	},
 }
 const WRIST_SPARC: SummaryField = {
@@ -123,8 +123,8 @@ const WRIST_SPARC: SummaryField = {
 	label: 'Wrist smoothness (SPARC)',
 	better: 'higher',
 	help: {
-		what: 'An overall smoothness score for the hand\'s movement.',
-		read: 'Closer to 0 is better: more negative means less smooth.',
+		what: 'Spectral arc length (SPARC) of the wrist speed profile.',
+		read: 'Closer to 0 is better: more negative means a less smooth movement.',
 	},
 }
 const ELBOW_MOVEMENT_UNITS: SummaryField = {
@@ -132,8 +132,8 @@ const ELBOW_MOVEMENT_UNITS: SummaryField = {
 	label: 'Elbow movement units',
 	better: 'lower',
 	help: {
-		what: 'The number of separate speed-ups and slow-downs at the elbow.',
-		read: 'Lower is better: fewer means a smoother elbow movement.',
+		what: 'Number of elbow angular speed peaks above threshold, at least 150 ms apart.',
+		read: 'Lower is better: fewer sub-movements at the elbow.',
 	},
 }
 const ELBOW_ZERO_CROSSINGS: SummaryField = {
@@ -141,8 +141,8 @@ const ELBOW_ZERO_CROSSINGS: SummaryField = {
 	label: 'Elbow angular acceleration zero crossings',
 	better: 'lower',
 	help: {
-		what: 'How often the elbow switched between speeding up and slowing down.',
-		read: 'Lower is better: fewer switches means a steadier movement.',
+		what: 'Number of sign changes in elbow angular acceleration across the trial.',
+		read: 'Lower is better: fewer corrective accelerations at the elbow.',
 	},
 }
 const TRUNK_MAX_DISPLACEMENT: SummaryField = {
@@ -150,8 +150,8 @@ const TRUNK_MAX_DISPLACEMENT: SummaryField = {
 	label: 'Max linear displacement',
 	better: 'lower',
 	help: {
-		what: 'The furthest the upper body moved from where it started, relative to its length.',
-		read: 'Lower is better: 0.1 means it moved a tenth of the upper body\'s length.',
+		what: 'Peak linear displacement of the upper trunk from its start position, normalised to trunk length.',
+		read: 'Lower is better: 0.1 is 10% of trunk length; higher means more trunk compensation.',
 	},
 }
 const TRUNK_LINEAR_MOVEMENT_UNITS: SummaryField = {
@@ -159,8 +159,8 @@ const TRUNK_LINEAR_MOVEMENT_UNITS: SummaryField = {
 	label: 'Linear movement units',
 	better: 'lower',
 	help: {
-		what: 'The number of separate movements of the upper body.',
-		read: 'Lower is better: more means the upper body kept joining in.',
+		what: 'Number of trunk linear speed peaks above threshold across the trial.',
+		read: 'Lower is better: fewer separate trunk movements, so less trunk recruitment.',
 	},
 }
 const TRUNK_MAX_INCLINATION_CHANGE: SummaryField = {
@@ -169,8 +169,8 @@ const TRUNK_MAX_INCLINATION_CHANGE: SummaryField = {
 	unit: DEGREES,
 	better: 'lower',
 	help: {
-		what: 'The most the upper body leaned away from its starting position, in degrees.',
-		read: 'Lower is better: more lean means more compensation.',
+		what: 'Largest absolute change in trunk inclination from the starting trunk orientation.',
+		read: 'Lower is better: larger values mean more trunk compensation.',
 	},
 }
 const TRUNK_ANGULAR_RANGE: SummaryField = {
@@ -179,8 +179,8 @@ const TRUNK_ANGULAR_RANGE: SummaryField = {
 	unit: DEGREES,
 	better: 'lower',
 	help: {
-		what: 'The total range of upper body lean during the task, in degrees.',
-		read: 'Lower is better: a still upper body is ideal.',
+		what: 'Maximum minus minimum trunk inclination angle over the trial.',
+		read: 'Lower is better: a stable trunk shows little angular excursion.',
 	},
 }
 const TRUNK_ANGULAR_MOVEMENT_UNITS: SummaryField = {
@@ -188,16 +188,16 @@ const TRUNK_ANGULAR_MOVEMENT_UNITS: SummaryField = {
 	label: 'Angular movement units',
 	better: 'lower',
 	help: {
-		what: 'The number of separate leaning movements of the upper body.',
-		read: 'Lower is better: more means repeated leaning.',
+		what: 'Number of trunk angular speed peaks above threshold across the trial.',
+		read: 'Lower is better: fewer repeated trunk flexion or side-flexion movements.',
 	},
 }
 const TRUNK_ANGULAR_SPARC: SummaryField = {
 	key: 'trunk angular sparc',
 	label: 'Angular smoothness (SPARC)',
 	help: {
-		what: 'A smoothness score for the upper body\'s leaning.',
-		read: 'Closer to 0 is smoother, but it means little if the upper body barely moved.',
+		what: 'Spectral arc length (SPARC) of the trunk angular speed profile.',
+		read: 'Closer to 0 is smoother; unreliable when trunk movement is minimal.',
 	},
 }
 const PEAK_ELBOW_ANGULAR_VELOCITY: SummaryField = {
@@ -206,8 +206,8 @@ const PEAK_ELBOW_ANGULAR_VELOCITY: SummaryField = {
 	unit: `${DEGREES}/s`,
 	better: 'higher',
 	help: {
-		what: 'The fastest the elbow bent or straightened, in degrees per second.',
-		read: 'Higher is better: faster usually means the movement was easier.',
+		what: 'Maximum absolute elbow flexion/extension angular velocity across the trial.',
+		read: 'Higher is better: faster peak elbow rotation, usually a more efficient movement.',
 	},
 }
 
@@ -243,23 +243,23 @@ export const METRIC_GROUPS: Record<MetricGroup, MetricGroupInfo> = {
 		title: 'Range of motion',
 		unit: DEGREES,
 		help: {
-			what: 'How far each joint moved during the task, in degrees.',
-			read: 'Larger ranges mean the joint moved more freely.',
+			what: 'Active joint angular excursion during the task, in degrees.',
+			read: 'Larger excursions mean more active ROM was used for the task.',
 		},
 	},
 	smoothness: {
 		title: 'Smoothness',
 		help: {
-			what: 'How smooth and continuous the movement was.',
-			read: 'Fewer stops and starts means a smoother, more controlled movement.',
+			what: 'Movement quality from the fragmentation of the speed profile.',
+			read: 'Fewer sub-movements mean smoother, better-controlled movement.',
 		},
 	},
 	compensation: {
 		title: 'Compensation',
 		unit: DEGREES,
 		help: {
-			what: 'How much the upper body moved to help the arm.',
-			read: 'Less upper body movement means the arm did more of the work itself.',
+			what: 'Trunk involvement during the task, as change in trunk inclination.',
+			read: 'Less trunk movement means less compensatory strategy.',
 		},
 	},
 }
