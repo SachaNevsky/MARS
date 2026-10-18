@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest } from '@/shared/api/client'
-import type { Patient } from '@/types/models'
+import type { Patient, Side } from '@/types/models'
 
 const patientKeys = {
   all: ['patients'] as const,
@@ -28,6 +28,8 @@ export interface PatientCreateInput {
   last_name: string
   date_of_birth: string
   participant_code: string
+  affected_side: Side | null
+  dominant_hand: Side | null
 }
 
 export function useCreatePatient() {
@@ -46,6 +48,8 @@ export interface PatientUpdateInput {
   last_name?: string
   date_of_birth?: string
   participant_code?: string
+  affected_side?: Side | null
+  dominant_hand?: Side | null
 }
 
 export function useUpdatePatient(id: string) {

@@ -1,3 +1,5 @@
+# packages/shared/src/shared/models/__init__.py
+
 from shared.models.base import Base
 from shared.models.user import User
 from shared.models.patient import Patient

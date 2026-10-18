@@ -1,3 +1,5 @@
+# packages/shared/src/shared/database.py
+
 from collections.abc import AsyncGenerator, Generator
 
 from sqlalchemy import create_engine

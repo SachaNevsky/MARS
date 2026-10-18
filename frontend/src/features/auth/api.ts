@@ -1,3 +1,5 @@
+// frontend/src/features/auth/api.ts
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiRequest, ApiError } from '@/shared/api/client'
 import type { User } from '@/types/models'

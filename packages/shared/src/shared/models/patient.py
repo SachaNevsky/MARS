@@ -1,3 +1,5 @@
+# pakcages/shared/src/shared/models/patient.py
+
 import uuid
 from datetime import date
 from typing import TYPE_CHECKING
@@ -23,6 +25,8 @@ class Patient(Base, TimestampMixin):
     participant_code: Mapped[str] = mapped_column(
         String(100), unique=True, nullable=False
     )
+    affected_side: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    dominant_hand: Mapped[str | None] = mapped_column(String(10), nullable=True)
 
     visits: Mapped[list["Visit"]] = relationship(
         back_populates="patient", cascade="all, delete-orphan"

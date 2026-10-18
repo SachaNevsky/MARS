@@ -5,9 +5,10 @@ import { usePatient, useUpdatePatient } from '@/features/patients/api'
 import { Button } from '@/shared/components/ui/Button'
 import { DateInput } from '@/shared/components/ui/DateInput'
 import { Input } from '@/shared/components/ui/Input'
+import { SideInput } from '@/shared/components/ui/SideInput'
 import { IconBack, IconSave } from '@/shared/components/ui/icons'
 import { isoToDateParts } from '@/shared/format'
-import type { Patient } from '@/types/models'
+import type { Patient, Side } from '@/types/models'
 
 export function EditPatientPage() {
   const { patientId } = useParams()
@@ -39,6 +40,12 @@ function EditPatientForm({ patient }: { patient: Patient }) {
   const [participantCode, setParticipantCode] = useState(
     patient.participant_code,
   )
+  const [affectedSide, setAffectedSide] = useState<Side | null>(
+    patient.affected_side,
+  )
+  const [dominantHand, setDominantHand] = useState<Side | null>(
+    patient.dominant_hand,
+  )
 
   const handleSubmit = (e: SyntheticEvent) => {
     e.preventDefault()
@@ -49,6 +56,8 @@ function EditPatientForm({ patient }: { patient: Patient }) {
         last_name: lastName,
         date_of_birth: dob,
         participant_code: participantCode,
+        affected_side: affectedSide,
+        dominant_hand: dominantHand,
       },
       {
         onSuccess: () => navigate(`/patients/${patient.id}`),
@@ -120,6 +129,18 @@ function EditPatientForm({ patient }: { patient: Patient }) {
             className="w-full"
           />
         </div>
+        <SideInput
+          name="affectedSide"
+          legend="Affected side"
+          value={affectedSide}
+          onChange={setAffectedSide}
+        />
+        <SideInput
+          name="dominantHand"
+          legend="Dominant hand"
+          value={dominantHand}
+          onChange={setDominantHand}
+        />
         {updatePatient.isError && (
           <p className="text-base text-red-600">
             Could not save changes. The participant code may already be in use.

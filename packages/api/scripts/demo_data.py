@@ -1,3 +1,5 @@
+# packages/api/scripts/demo_data.py
+
 """Seed a demo patient with back-dated visits and completed analyses.
 
 Usage:
@@ -27,6 +29,8 @@ FIRST_NAME = "John"
 LAST_NAME = "Doe"
 DATE_OF_BIRTH = date(1970, 1, 1)
 WARD = "Stroke Rehabilitation"
+AFFECTED_SIDE = "right"
+DOMINANT_HAND = "right"
 
 VISIT_DAYS_AGO = [21, 18, 16, 13, 11, 8, 5, 2]
 ROM_ACTIONS = (
@@ -654,6 +658,8 @@ async def seed(reset: bool, clinician_email: str, seed_value: int) -> None:
             date_of_birth=DATE_OF_BIRTH,
             ward=WARD,
             participant_code=PARTICIPANT_CODE,
+            affected_side=AFFECTED_SIDE,
+            dominant_hand=DOMINANT_HAND,
             created_at=registered,
             updated_at=registered,
         )

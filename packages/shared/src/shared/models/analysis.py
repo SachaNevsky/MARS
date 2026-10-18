@@ -1,3 +1,5 @@
+# packages/shared/src/shared/models/analysis.py
+
 import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING

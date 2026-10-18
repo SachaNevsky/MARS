@@ -21,6 +21,7 @@ const WIDE_CONTENT_PATHS = [
   '/patients/:patientId',
   '/patients/:patientId/assessment/new',
   '/patients/:patientId/visits/:visitId',
+  '/patients/:patientId/export',
 ]
 
 function isWideContentPath(pathname: string): boolean {

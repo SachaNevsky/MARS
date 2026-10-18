@@ -1,3 +1,5 @@
+# packages/shared/src/shared/models/_columns.py
+
 import uuid
 
 from sqlalchemy import Uuid

@@ -5,7 +5,9 @@ import { useCreatePatient } from '@/features/patients/api'
 import { Button } from '@/shared/components/ui/Button'
 import { DateInput } from '@/shared/components/ui/DateInput'
 import { Input } from '@/shared/components/ui/Input'
+import { SideInput } from '@/shared/components/ui/SideInput'
 import { IconAddPatient, IconBack } from '@/shared/components/ui/icons'
+import type { Side } from '@/types/models'
 
 export function NewPatientPage() {
   const navigate = useNavigate()
@@ -15,6 +17,8 @@ export function NewPatientPage() {
   const [lastName, setLastName] = useState('')
   const [dob, setDob] = useState<string | null>(null)
   const [participantCode, setParticipantCode] = useState('')
+  const [affectedSide, setAffectedSide] = useState<Side | null>(null)
+  const [dominantHand, setDominantHand] = useState<Side | null>(null)
 
   const handleSubmit = (e: SyntheticEvent) => {
     e.preventDefault()
@@ -25,6 +29,8 @@ export function NewPatientPage() {
         last_name: lastName,
         date_of_birth: dob,
         participant_code: participantCode,
+        affected_side: affectedSide,
+        dominant_hand: dominantHand,
       },
       {
         onSuccess: (patient) => navigate(`/patients/${patient.id}`),
@@ -91,6 +97,18 @@ export function NewPatientPage() {
             className="w-full"
           />
         </div>
+        <SideInput
+          name="affectedSide"
+          legend="Affected side"
+          value={affectedSide}
+          onChange={setAffectedSide}
+        />
+        <SideInput
+          name="dominantHand"
+          legend="Dominant hand"
+          value={dominantHand}
+          onChange={setDominantHand}
+        />
         {createPatient.isError && (
           <p className="text-base text-red-600">
             Could not create patient. The participant code may already be in

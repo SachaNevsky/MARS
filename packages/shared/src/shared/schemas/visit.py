@@ -1,3 +1,5 @@
+# packages/shared/src/shared/schemas/visit.py
+
 import uuid
 from datetime import date as date_type
 from datetime import datetime
@@ -27,5 +29,6 @@ class VisitRead(VisitBase):
     id: uuid.UUID
     patient_id: uuid.UUID
     clinician_id: uuid.UUID
+    clinician_name: str
     created_at: datetime
     updated_at: datetime

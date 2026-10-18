@@ -1,3 +1,5 @@
+# packages/shared/src/shared/models/visit.py
+
 import uuid
 from datetime import date as date_type
 from typing import TYPE_CHECKING
@@ -13,7 +15,6 @@ if TYPE_CHECKING:
     from shared.models.user import User
     from shared.models.analysis import Analysis
 
-
 class Visit(Base, TimestampMixin):
     __tablename__ = "visits"
 
@@ -28,7 +29,11 @@ class Visit(Base, TimestampMixin):
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     patient: Mapped["Patient"] = relationship(back_populates="visits")
-    clinician: Mapped["User"] = relationship(back_populates="visits")
+    clinician: Mapped["User"] = relationship(back_populates="visits", lazy="selectin")
     analyses: Mapped[list["Analysis"]] = relationship(
         back_populates="visit", cascade="all, delete-orphan"
     )
+
+    @property
+    def clinician_name(self) -> str:
+        return self.clinician.name
