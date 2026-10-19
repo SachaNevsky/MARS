@@ -8,7 +8,7 @@ This repo stores the code for the MARS web app, developed for the [MARS project]
 - [Node.js](https://nodejs.org/en) and [npm](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm)
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) - Python package manager
 - [Git LFS](https://git-lfs.com/) - needed for the pipeline model checkpoint (about 170 MB)
-- A bash shell
+- A bash shell, ideally [Git Bash](https://git-scm.com/install/windows) on Windows
 
 ## First-time setup
 
@@ -27,6 +27,23 @@ This repo stores the code for the MARS web app, developed for the [MARS project]
 4) [Optional] Run `uv run --env-file .env python packages/api/scripts/demo_data.py` to generate a demo patient
 
 ## Running the app (every time)
+
+### Running in VSCode
+
+The app can run as a VCCode task that starts all the relevant scripts.
+
+#### Start
+
+- **Keyboard**: `Ctrl+Shift+B` or `Cmd+Shift+B`
+- **Command Palette**: `Ctrl+Shift+P` or `Cmd+Shift+P`, then `Tasks: Run Build Task`
+- **Menu**: `Terminal` > `Run Build Task...`
+
+#### Stop
+
+- **Command Palette**: `Ctrl+Shift+P` or `Cmd+Shift+P`, then `Tasks: Terminate Task` > `All running tasks`
+- **Menu**: `Terminal` > `Terminate Task...` > `All running tasks`
+
+### Running manually
 
 1) Run `./scripts/start-infra.sh` - starts Docker if needed and brings up Postgres, Redis, the analysis pipeline and Adminer.
 2) Then, in three separate terminals, run:

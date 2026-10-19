@@ -41,6 +41,7 @@ for svc in $services; do
   done
   if (( waited >= max )); then
     warn "$svc did not report healthy in time. Check: docker compose ps"
+    exit 1
   fi
 done
 

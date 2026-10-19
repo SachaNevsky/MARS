@@ -1,0 +1,100 @@
+{
+    "version": "2.0.0",
+    "windows": {
+        "options": {
+            "shell": {
+                "executable": "C:\\Program Files\\Git\\bin\\bash.exe",
+                "args": [
+                    "-c"
+                ]
+            }
+        }
+    },
+    "tasks": [
+        {
+            "label": "MARS: infra",
+            "type": "shell",
+            "command": "./scripts/dev-infra.sh",
+            "isBackground": true,
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "clear": true
+            },
+            "problemMatcher": {
+                "owner": "mars-infra",
+                "pattern": {
+                    "regexp": "^never-matches$"
+                },
+                "background": {
+                    "beginsPattern": "Starting infrastructure",
+                    "endsPattern": "MARS infra running"
+                }
+            }
+        },
+        {
+            "label": "MARS: stop infra",
+            "type": "shell",
+            "command": "docker compose down; docker desktop stop",
+            "problemMatcher": []
+        },
+        {
+            "label": "MARS: api",
+            "type": "shell",
+            "command": "./scripts/start-api.sh",
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "mars",
+                "clear": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "MARS: worker",
+            "type": "shell",
+            "command": "./scripts/start-worker.sh",
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "mars",
+                "clear": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "MARS: frontend",
+            "type": "shell",
+            "command": "./scripts/start-frontend.sh",
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "group": "mars",
+                "clear": true
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "MARS: services",
+            "dependsOn": [
+                "MARS: api",
+                "MARS: worker",
+                "MARS: frontend"
+            ],
+            "problemMatcher": []
+        },
+        {
+            "label": "MARS: start all",
+            "dependsOrder": "sequence",
+            "dependsOn": [
+                "MARS: infra",
+                "MARS: services"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": []
+        }
+    ]
+}
