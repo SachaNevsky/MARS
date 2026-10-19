@@ -322,15 +322,13 @@ function ExportForm({
 
 			<div>
 				<h1 className="text-xl font-bold text-gray-900 sm:text-2xl">Export data</h1>
-				<p className="text-lg text-gray-700 sm:text-xl">
-					{fullName(patient)} - {patient.participant_code}
-				</p>
+				<p className="text-lg text-gray-700 sm:text-xl">{fullName(patient)}</p>
 			</div>
 
 			<Section
 				number={1}
 				title="Who is this for?"
-				description="Each choice starts with its own defaults. Your last choices for each are remembered on this device."
+				description=""
 			>
 				<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
 					{AUDIENCES.map((option) => {
@@ -339,13 +337,12 @@ function ExportForm({
 						return (
 							<label
 								key={option.value}
-								className={`flex items-start gap-2 rounded-md border px-3 py-2 ${
-									value === null
-										? 'cursor-not-allowed border-gray-200 opacity-60'
-										: selected
-											? 'cursor-pointer border-blue-600 bg-blue-50'
-											: 'cursor-pointer border-gray-300'
-								}`}
+								className={`flex items-start gap-2 rounded-md border px-3 py-2 ${value === null
+									? 'cursor-not-allowed border-gray-200 opacity-60'
+									: selected
+										? 'cursor-pointer border-blue-600 bg-blue-50'
+										: 'cursor-pointer border-gray-300'
+									}`}
 							>
 								<input
 									type="radio"
@@ -358,11 +355,6 @@ function ExportForm({
 								<span>
 									<span className="block text-base font-medium text-gray-900">
 										{option.label}
-										{value === null && (
-											<span className="ml-2 rounded-full bg-gray-200 px-2 py-0.5 text-xs font-normal text-gray-600">
-												Coming soon
-											</span>
-										)}
 									</span>
 									<span className="block text-sm text-gray-600">{option.description}</span>
 								</span>
@@ -375,7 +367,7 @@ function ExportForm({
 						<CommentField
 							id="recommendation"
 							label="Recommendation"
-							helper="Shown at the top of the PDF, e.g. continued rehab, a longer stay or funding."
+							helper="E.g. continued rehab, a longer stay or funding."
 							value={recommendation}
 							onChange={setRecommendation}
 							maxLength={RECOMMENDATION_MAX_LENGTH}
@@ -418,11 +410,6 @@ function ExportForm({
 									</option>
 								))}
 							</select>
-							{summaryMode && (
-								<Helper>
-									With one visit there is no trend, so the PDF shows values only and no charts.
-								</Helper>
-							)}
 						</>
 					) : (
 						<>
@@ -437,11 +424,10 @@ function ExportForm({
 										type="button"
 										aria-pressed={prefs.rangePick === option.value}
 										onClick={() => update({ rangePick: option.value })}
-										className={`px-3 py-1.5 text-base ${index > 0 ? 'border-l border-gray-300' : ''} ${
-											prefs.rangePick === option.value
-												? 'bg-blue-50 font-semibold text-blue-800'
-												: 'bg-white text-gray-700 hover:bg-gray-50'
-										}`}
+										className={`px-3 py-1.5 text-base ${index > 0 ? 'border-l border-gray-300' : ''} ${prefs.rangePick === option.value
+											? 'bg-blue-50 font-semibold text-blue-800'
+											: 'bg-white text-gray-700 hover:bg-gray-50'
+											}`}
 									>
 										{option.label}
 									</button>
@@ -486,7 +472,7 @@ function ExportForm({
 			<Section
 				number={3}
 				title="Actions"
-				description="Counts are completed trials in the chosen visits. Actions without trials can't be selected."
+				description="Counts are completed trials in the chosen visits. Actions without trials can not be selected."
 			>
 				<div className="grid gap-6 md:grid-cols-2">
 					{[
@@ -567,9 +553,9 @@ function ExportForm({
 					<p className="text-base text-gray-700">
 						Affected side: <b>{patient.affected_side === 'left' ? 'Left' : 'Right'}</b>{' '}
 						<span className="text-sm text-gray-500">
-							(from the patient record; change it on the{' '}
+							(change it in the{' '}
 							<Link to={`/patients/${patient.id}/edit`} className="text-blue-700 hover:underline">
-								edit page
+								patient edit page
 							</Link>
 							)
 						</span>
@@ -609,7 +595,7 @@ function ExportForm({
 						<div className="flex flex-wrap gap-x-6 gap-y-2">
 							<Radio
 								name="trend"
-								label="Pre (unlabelled counts as pre)"
+								label="Pre-intervention"
 								checked={prefs.trendValue === 'pre'}
 								onChange={() => update({ trendValue: 'pre' })}
 							/>
@@ -688,7 +674,6 @@ function ExportForm({
 							onChange={setSummaryText}
 							maxLength={SUMMARY_MAX_LENGTH}
 						/>
-						<Helper>Comments for individual actions can be added in their rows above.</Helper>
 					</>
 				) : (
 					<CommentField
