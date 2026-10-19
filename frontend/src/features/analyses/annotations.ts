@@ -9,15 +9,14 @@ export interface AnalysisAnnotations {
 }
 
 export const EMPTY_ANNOTATIONS: AnalysisAnnotations = {
-    phase: null,
+    phase: 'pre',
     tags: [],
     notes: '',
 }
 
 export const PHASE_LABEL = 'Intervention'
 
-export const PHASE_OPTIONS: { value: AnalysisPhase | null; label: string }[] = [
-    { value: null, label: 'Not set' },
+export const PHASE_OPTIONS: { value: AnalysisPhase; label: string }[] = [
     { value: 'pre', label: 'Pre' },
     { value: 'post', label: 'Post' },
 ]

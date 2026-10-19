@@ -156,6 +156,16 @@ async def test_handover_summary_pdf(auth_client: AsyncClient, db_session: AsyncS
     assert response.content.startswith(b"%PDF")
 
 
+async def test_progress_summary_with_recommendation(
+    auth_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    patient_id, _ = await _seeded(auth_client, db_session)
+    body = _handover(audience="progress", recommendation="Continue rehab twice weekly.")
+    response = await auth_client.post(_url(patient_id), json=body)
+    assert response.status_code == 200, response.text
+    assert response.content.startswith(b"%PDF")
+
+
 async def test_progress_summary_for_one_visit(
     auth_client: AsyncClient, db_session: AsyncSession
 ) -> None:

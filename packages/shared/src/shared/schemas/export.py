@@ -11,6 +11,7 @@ ExportSide = Literal["left", "right"]
 ExportTrendValue = Literal["pre", "best"]
 
 SUMMARY_MAX_LENGTH = 600
+RECOMMENDATION_MAX_LENGTH = 600
 ACTION_COMMENT_MAX_LENGTH = 300
 
 
@@ -67,4 +68,5 @@ class ExportRequest(BaseModel):
     include_best: bool = False
     include_percent_unaffected: bool = False
     summary_text: str = Field(default="", max_length=SUMMARY_MAX_LENGTH)
+    recommendation: str = Field(default="", max_length=RECOMMENDATION_MAX_LENGTH)
     timezone: str = Field(default="UTC", max_length=64)

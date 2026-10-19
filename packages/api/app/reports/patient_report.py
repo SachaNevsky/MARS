@@ -42,6 +42,7 @@ from app.reports.catalogue import (
 )
 from app.reports.charts import (
     LegendOptions,
+    headline_drawing,
     legend,
     metric_chart,
     short_date,
@@ -119,7 +120,6 @@ CHART_HEIGHT = 36 * mm
 SPARK_WIDTH = 15 * mm
 SPARK_HEIGHT = 4.5 * mm
 
-NOTES_IN_PANEL_MAX = 6
 COMMENT_MAX_LINES = 20
 
 PHASE_LABEL: dict[str | None, str] = {"pre": "Pre", "post": "Post", None: "-"}
@@ -155,9 +155,8 @@ class SummaryOptions:
     include_best: bool
     include_percent: bool
     include_unaffected: bool
-    show_post: bool
-    include_notes: bool
     summary_text: str
+    recommendation: str
 
 
 def format_short_date(value: date) -> str:
@@ -204,7 +203,7 @@ def markup(value: str, style: ParagraphStyle) -> Paragraph:
 
 def numbered_canvas(context: ReportContext) -> type[Canvas]:
     """A canvas class that draws the footer with "Page X of Y" on every page."""
-    left = f"{context.patient_name} | Participant {context.participant_code}"
+    left = f"{context.patient_name}"
     right = f"Generated {format_datetime(context.generated_at)}"
 
     class FooterCanvas(Canvas):
@@ -247,7 +246,7 @@ def render(story: list[Flowable], context: ReportContext, title: str) -> bytes:
         rightMargin=MARGIN,
         topMargin=MARGIN,
         bottomMargin=BOTTOM_MARGIN,
-        title=f"{title} - {context.participant_code}",
+        title=f"{title}",
         author="MARS",
     )
     document.build(story, canvasmaker=numbered_canvas(context))
@@ -258,7 +257,6 @@ def header_block(context: ReportContext) -> Table:
     identity = [
         text(context.patient_name, PATIENT_NAME),
         text(
-            f"Participant {context.participant_code} | "
             f"DOB {format_short_date(context.date_of_birth)}",
             FIELD_VALUE,
         ),
@@ -739,7 +737,9 @@ def overview_note(summary: PatientSummary, options: SummaryOptions) -> list[Flow
 
 def headline_list(summary: PatientSummary) -> list[Flowable]:
     return [
-        markup(f"<b>{escape(h.label)}:</b> {escape(h.text)}", BODY)
+        headline_drawing(
+            h.label, [(part.status, part.text) for part in h.parts], CONTENT_WIDTH, 9
+        )
         for h in summary.headlines
     ]
 
@@ -752,7 +752,7 @@ def arms_label(context: ReportContext, include_unaffected: bool) -> str:
     return f"{affected} and {unaffected}"
 
 
-def chart_cell(item: MetricSummary, action: ActionSummary, options: SummaryOptions) -> list[Flowable]:
+def chart_cell(item: MetricSummary, options: SummaryOptions) -> list[Flowable]:
     return [
         text(metric_title(item.metric), CHART_TITLE),
         metric_chart(
@@ -763,37 +763,8 @@ def chart_cell(item: MetricSummary, action: ActionSummary, options: SummaryOptio
             metric=item.metric,
             affected=item.affected,
             unaffected=item.unaffected,
-            post=item.post,
-            unaffected_post=item.unaffected_post,
-            notes=action.notes,
         ),
     ]
-
-
-def notes_panel(
-    notes: Sequence[Note], include_notes: bool, show_post: bool
-) -> list[Flowable]:
-    panel: list[Flowable] = []
-    if include_notes:
-        panel.append(text("Notes", CHART_TITLE))
-        if len(notes) > NOTES_IN_PANEL_MAX:
-            panel.append(text("Trial notes are listed below the charts.", SMALL))
-        elif notes:
-            panel += note_list(notes, with_year=False)
-        else:
-            panel.append(text("No trial notes.", SMALL))
-    if show_post:
-        panel += [
-            Spacer(1, 1.5 * mm),
-            text("Hollow markers are post-session values; they are not used for status.", SMALL),
-        ]
-    return panel
-
-
-def overflow_notes(notes: Sequence[Note]) -> list[Flowable]:
-    if len(notes) <= NOTES_IN_PANEL_MAX:
-        return []
-    return [Spacer(1, 1.5 * mm), *note_list(notes, with_year=False)]
 
 
 def chart_grid(cells: list[list[Flowable]]) -> Table:
@@ -816,7 +787,7 @@ def chart_grid(cells: list[list[Flowable]]) -> Table:
     return table
 
 
-def section_legend(context: ReportContext, options: SummaryOptions, notes: bool) -> Flowable:
+def section_legend(context: ReportContext, options: SummaryOptions) -> Flowable:
     unaffected = other_side(context.affected_side)
     return legend(
         LegendOptions(
@@ -824,8 +795,6 @@ def section_legend(context: ReportContext, options: SummaryOptions, notes: bool)
             unaffected_label=(
                 arm_label(unaffected, context.affected_side) if options.include_unaffected else None
             ),
-            show_post=options.show_post,
-            show_notes=notes,
         ),
         CONTENT_WIDTH,
         8,
@@ -857,15 +826,12 @@ def functional_section(
         f"{visits} visit{'' if visits == 1 else 's'} with data | "
         f"{date_span(action.first_date, action.last_date)}"
     )
-    cells = [chart_cell(item, action, options) for item in action.metrics]
-    if options.include_notes or options.show_post:
-        cells.append(notes_panel(action.notes, options.include_notes, options.show_post))
+    cells = [chart_cell(item, options) for item in action.metrics]
     parts: list[Flowable] = section_heading(action.action.name, meta) + [
-        section_legend(context, options, bool(action.notes)),
+        section_legend(context, options),
         Spacer(1, 1 * mm),
         chart_grid(cells),
     ]
-    parts += overflow_notes(action.notes)
     if action.comment:
         parts += [Spacer(1, 2 * mm), comment_box(comment_label("Clinician comment", context), action.comment)]
     return KeepTogether(_section_frame(parts))
@@ -878,16 +844,12 @@ def rom_section(
         f"{arms_label(context, options.include_unaffected)} | values are the "
         "maximum angle reached, not a range"
     )
-    cells = [chart_cell(action.metrics[0], action, options) for action in actions]
-    notes = [note for action in actions for note in action.notes]
-    if options.include_notes or options.show_post:
-        cells.append(notes_panel(notes, options.include_notes, options.show_post))
+    cells = [chart_cell(action.metrics[0], options) for action in actions]
     parts: list[Flowable] = section_heading("Range of motion", meta) + [
-        section_legend(context, options, bool(notes)),
+        section_legend(context, options),
         Spacer(1, 1 * mm),
         chart_grid(cells),
     ]
-    parts += overflow_notes(notes)
     for action in actions:
         if action.comment:
             parts += [
@@ -958,8 +920,7 @@ def method_page(summary: PatientSummary, options: SummaryOptions) -> list[Flowab
         text("How status is decided", HEADING),
         text(
             f"For each visit, one value is used per action, metric and arm: {choice}. "
-            "Post-session values are shown on the charts only and are never used for "
-            "baseline, latest or status.",
+            "Post-session trials are not used in this summary.",
             BODY,
         ),
         Spacer(1, 1.5 * mm),
@@ -998,6 +959,12 @@ def build_patient_summary(
 ) -> bytes:
     title = f"Upper limb movement summary - {options.audience}"
     story: list[Flowable] = [header_block(context), Spacer(1, 4 * mm), text(title, TITLE)]
+
+    if options.audience == "Progress" and options.recommendation.strip():
+        story += [
+            comment_box(comment_label("Recommendation", context), options.recommendation.strip()),
+            Spacer(1, 2 * mm),
+        ]
 
     if options.summary_text.strip():
         story += [

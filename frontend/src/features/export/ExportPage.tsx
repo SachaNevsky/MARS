@@ -13,6 +13,7 @@ import {
 	FUNCTIONAL_METRIC_FIELDS,
 	FUNCTIONAL_METRIC_KEYS,
 	RANGE_PICKS,
+	RECOMMENDATION_MAX_LENGTH,
 	ROM_ACTION_VALUES,
 	SUMMARY_MAX_LENGTH,
 	arms,
@@ -161,6 +162,7 @@ function ExportForm({
 	const [expanded, setExpanded] = useState<Set<string>>(new Set())
 	const [comments, setComments] = useState<Record<string, string>>({})
 	const [summaryText, setSummaryText] = useState('')
+	const [recommendation, setRecommendation] = useState('')
 	const [observationsText, setObservationsText] = useState('')
 	const [chosenSide, setChosenSide] = useState<Side | null>(null)
 
@@ -261,6 +263,7 @@ function ExportForm({
 			affectedSide,
 			comments,
 			summaryMode ? summaryText : observationsText,
+			recommendation,
 		)
 		if (patient.affected_side === null && chosenSide !== null) {
 			updatePatient.mutate({ affected_side: chosenSide })
@@ -336,12 +339,13 @@ function ExportForm({
 						return (
 							<label
 								key={option.value}
-								className={`flex items-start gap-2 rounded-md border px-3 py-2 ${value === null
+								className={`flex items-start gap-2 rounded-md border px-3 py-2 ${
+									value === null
 										? 'cursor-not-allowed border-gray-200 opacity-60'
 										: selected
 											? 'cursor-pointer border-blue-600 bg-blue-50'
 											: 'cursor-pointer border-gray-300'
-									}`}
+								}`}
 							>
 								<input
 									type="radio"
@@ -366,6 +370,18 @@ function ExportForm({
 						)
 					})}
 				</div>
+				{audience === 'progress' && (
+					<div className="mt-4">
+						<CommentField
+							id="recommendation"
+							label="Recommendation"
+							helper="Shown at the top of the PDF, e.g. continued rehab, a longer stay or funding."
+							value={recommendation}
+							onChange={setRecommendation}
+							maxLength={RECOMMENDATION_MAX_LENGTH}
+						/>
+					</div>
+				)}
 			</Section>
 
 			<Section number={2} title="Which visits">
@@ -421,10 +437,11 @@ function ExportForm({
 										type="button"
 										aria-pressed={prefs.rangePick === option.value}
 										onClick={() => update({ rangePick: option.value })}
-										className={`px-3 py-1.5 text-base ${index > 0 ? 'border-l border-gray-300' : ''} ${prefs.rangePick === option.value
+										className={`px-3 py-1.5 text-base ${index > 0 ? 'border-l border-gray-300' : ''} ${
+											prefs.rangePick === option.value
 												? 'bg-blue-50 font-semibold text-blue-800'
 												: 'bg-white text-gray-700 hover:bg-gray-50'
-											}`}
+										}`}
 									>
 										{option.label}
 									</button>
@@ -585,32 +602,25 @@ function ExportForm({
 
 			<Section number={6} title="Pre and post">
 				{summaryMode ? (
-					<div className="space-y-3">
-						<fieldset>
-							<legend className="mb-1 text-base font-medium text-gray-700">
-								Value per visit for trends
-							</legend>
-							<div className="flex flex-wrap gap-x-6 gap-y-2">
-								<Radio
-									name="trend"
-									label="Pre (unlabelled counts as pre)"
-									checked={prefs.trendValue === 'pre'}
-									onChange={() => update({ trendValue: 'pre' })}
-								/>
-								<Radio
-									name="trend"
-									label="Best of visit"
-									checked={prefs.trendValue === 'best'}
-									onChange={() => update({ trendValue: 'best' })}
-								/>
-							</div>
-						</fieldset>
-						<Check
-							label="Show post-session values"
-							checked={prefs.showPost}
-							onChange={(checked) => update({ showPost: checked })}
-						/>
-					</div>
+					<fieldset>
+						<legend className="mb-1 text-base font-medium text-gray-700">
+							Value per visit for trends
+						</legend>
+						<div className="flex flex-wrap gap-x-6 gap-y-2">
+							<Radio
+								name="trend"
+								label="Pre (unlabelled counts as pre)"
+								checked={prefs.trendValue === 'pre'}
+								onChange={() => update({ trendValue: 'pre' })}
+							/>
+							<Radio
+								name="trend"
+								label="Best of visit"
+								checked={prefs.trendValue === 'best'}
+								onChange={() => update({ trendValue: 'best' })}
+							/>
+						</div>
+					</fieldset>
 				) : (
 					<Check
 						label="Show pre-to-post change"
@@ -622,11 +632,13 @@ function ExportForm({
 
 			<Section number={7} title="Include in the PDF">
 				<div className="flex flex-wrap gap-x-6 gap-y-2">
-					<Check
-						label="Trial notes"
-						checked={prefs.includeTrialNotes}
-						onChange={(checked) => update({ includeTrialNotes: checked })}
-					/>
+					{!summaryMode && (
+						<Check
+							label="Trial notes"
+							checked={prefs.includeTrialNotes}
+							onChange={(checked) => update({ includeTrialNotes: checked })}
+						/>
+					)}
 					{summaryMode && (
 						<>
 							<Check

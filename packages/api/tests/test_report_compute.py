@@ -16,7 +16,6 @@ from app.reports.compute import (
     build_patient_summary,
     build_session_tables,
     line_segments,
-    pick_post_trial,
     pick_trend_trial,
     status_of,
 )
@@ -95,12 +94,6 @@ def test_best_respects_direction_of_better() -> None:
     assert picked is not None and picked.values[key] == 6
 
 
-def test_post_value_is_last_post_trial() -> None:
-    trials = [trial(0, 1, 40, phase="post"), trial(0, 2, 44, phase="post")]
-    picked = pick_post_trial(trials, SHOULDER_RANGE)
-    assert picked is not None and picked.values[SHOULDER_RANGE.key] == 44
-
-
 def test_status_rules() -> None:
     assert status_of([50], SHOULDER_RANGE) == INSUFFICIENT
     assert status_of([40, 50], SHOULDER_RANGE) == IMPROVING
@@ -132,7 +125,6 @@ def test_patient_summary_baseline_latest_change_and_percent() -> None:
         affected_side="right",
         mode="pre",
         include_unaffected=True,
-        include_post=True,
         include_notes=False,
     )
     item = summary.actions[0].metrics[0]
@@ -142,7 +134,6 @@ def test_patient_summary_baseline_latest_change_and_percent() -> None:
     assert item.change == 20
     assert item.percent_baseline == 50
     assert item.percent_latest == 80
-    assert [p.value for p in item.post] == [70]
     assert item.status == IMPROVING
 
 
@@ -154,7 +145,6 @@ def test_percent_is_missing_without_an_unaffected_value() -> None:
         affected_side="right",
         mode="pre",
         include_unaffected=True,
-        include_post=False,
         include_notes=False,
     )
     item = summary.actions[0].metrics[0]
@@ -183,11 +173,12 @@ def test_headlines_count_statuses_without_averaging() -> None:
         affected_side="right",
         mode="pre",
         include_unaffected=False,
-        include_post=False,
         include_notes=False,
     )
     lines = {h.label: h.text for h in summary.headlines}
-    assert lines["Shoulder flexion range"] == "improving in 1 of 2 functional tasks"
+    assert lines["Shoulder flexion range"] == (
+        "improving in 1 of 2 functional tasks; plateau in 1"
+    )
     assert lines["Max shoulder flexion"] == "improving"
 
 
@@ -199,7 +190,6 @@ def test_single_visit_has_insufficient_data() -> None:
         affected_side="right",
         mode="pre",
         include_unaffected=False,
-        include_post=False,
         include_notes=False,
     )
     assert summary.single_visit
@@ -220,7 +210,6 @@ def test_line_breaks_across_more_than_one_missing_value() -> None:
         affected_side="right",
         mode="pre",
         include_unaffected=True,
-        include_post=False,
         include_notes=False,
     )
     segments = line_segments(summary.actions[0].metrics[0].affected)
@@ -237,7 +226,6 @@ def test_line_joins_visits_where_the_action_was_assessed() -> None:
         affected_side="right",
         mode="pre",
         include_unaffected=False,
-        include_post=False,
         include_notes=False,
     )
     segments = line_segments(summary.actions[0].metrics[0].affected)
@@ -262,7 +250,6 @@ def test_notes_are_deduplicated_and_numbered_across_actions() -> None:
         affected_side="right",
         mode="pre",
         include_unaffected=False,
-        include_post=False,
         include_notes=True,
     )
     assert [(n.number, n.text) for n in summary.actions[0].notes] == [(1, "KTape applied")]

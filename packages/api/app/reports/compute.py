@@ -77,8 +77,6 @@ class MetricSummary:
     metric: Metric
     affected: list[Point]
     unaffected: list[Point]
-    post: list[Point]
-    unaffected_post: list[Point]
     baseline: Point | None
     latest: Point | None
     best: Point | None
@@ -108,9 +106,19 @@ class ActionSummary:
 
 
 @dataclass(frozen=True)
+class HeadlinePart:
+    status: Status
+    text: str
+
+
+@dataclass(frozen=True)
 class Headline:
     label: str
-    text: str
+    parts: list[HeadlinePart]
+
+    @property
+    def text(self) -> str:
+        return "; ".join(part.text for part in self.parts)
 
 
 @dataclass(frozen=True)
@@ -232,13 +240,6 @@ def pick_trend_trial(
     return best
 
 
-def pick_post_trial(trials: Sequence[Trial], metric: Metric) -> Trial | None:
-    posts = chronological(
-        [t for t in _with_value(trials, metric.key) if t.phase == "post"]
-    )
-    return posts[-1] if posts else None
-
-
 def _trials_for(
     trials: Sequence[Trial], visit_id: str, action: str, hand: Side
 ) -> list[Trial]:
@@ -262,21 +263,6 @@ def per_visit_points(
         trial = pick_trend_trial(
             _trials_for(trials, visit.id, action, hand), metric, mode
         )
-        if trial is not None:
-            points.append(Point(index, visit, trial.values[metric.key], trial))
-    return points
-
-
-def post_points(
-    visits: Sequence[VisitInfo],
-    trials: Sequence[Trial],
-    action: str,
-    hand: Side,
-    metric: Metric,
-) -> list[Point]:
-    points: list[Point] = []
-    for index, visit in enumerate(visits):
-        trial = pick_post_trial(_trials_for(trials, visit.id, action, hand), metric)
         if trial is not None:
             points.append(Point(index, visit, trial.values[metric.key], trial))
     return points
@@ -332,23 +318,12 @@ def summarise_metric(
     affected_side: Side,
     mode: TrendValue,
     include_unaffected: bool,
-    include_post: bool,
 ) -> MetricSummary:
     unaffected_side = other_side(affected_side)
     affected = per_visit_points(visits, trials, action, affected_side, metric, mode)
     unaffected = (
         per_visit_points(visits, trials, action, unaffected_side, metric, mode)
         if include_unaffected
-        else []
-    )
-    post = (
-        post_points(visits, trials, action, affected_side, metric)
-        if include_post
-        else []
-    )
-    unaffected_post = (
-        post_points(visits, trials, action, unaffected_side, metric)
-        if include_post and include_unaffected
         else []
     )
     baseline = affected[0] if affected else None
@@ -364,8 +339,6 @@ def summarise_metric(
         metric=metric,
         affected=affected,
         unaffected=unaffected,
-        post=post,
-        unaffected_post=unaffected_post,
         baseline=baseline,
         latest=latest,
         best=best_point(affected, metric),
@@ -440,19 +413,30 @@ def headlines(actions: Sequence[ActionSummary]) -> list[Headline]:
             continue
         total = len(statuses)
         noun = "functional task" if total == 1 else "functional tasks"
-        parts = [f"improving in {_count(statuses, IMPROVING)} of {total} {noun}"]
-        declining = _count(statuses, DECLINING)
-        insufficient = _count(statuses, INSUFFICIENT)
-        if declining:
-            parts.append(f"declining in {declining}")
-        if insufficient:
-            parts.append(f"insufficient data in {insufficient}")
-        lines.append(Headline(metric.label, "; ".join(parts)))
+        parts = [
+            HeadlinePart(
+                IMPROVING, f"improving in {_count(statuses, IMPROVING)} of {total} {noun}"
+            )
+        ]
+        for status, wording in (
+            (PLATEAU, "plateau in"),
+            (DECLINING, "declining in"),
+            (INSUFFICIENT, "insufficient data in"),
+        ):
+            count = _count(statuses, status)
+            if count:
+                parts.append(HeadlinePart(status, f"{wording} {count}"))
+        lines.append(Headline(metric.label, parts))
     for action in actions:
         if action.action.category != "rom":
             continue
         for summary in action.metrics:
-            lines.append(Headline(summary.metric.label, summary.status.lower()))
+            lines.append(
+                Headline(
+                    summary.metric.label,
+                    [HeadlinePart(summary.status, summary.status.lower())],
+                )
+            )
     return lines
 
 
@@ -463,7 +447,6 @@ def build_patient_summary(
     affected_side: Side,
     mode: TrendValue,
     include_unaffected: bool,
-    include_post: bool,
     include_notes: bool,
 ) -> PatientSummary:
     visit_list = list(visits)
@@ -493,7 +476,6 @@ def build_patient_summary(
                         affected_side,
                         mode,
                         include_unaffected,
-                        include_post,
                     )
                     for metric in selection.metrics
                 ],

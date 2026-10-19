@@ -60,6 +60,7 @@ export const ROM_ACTION_VALUES = ROM_ACTIONS.map((a) => a.value)
 export const ALL_EXPORT_ACTIONS = [...FUNCTIONAL_ACTION_VALUES, ...ROM_ACTION_VALUES]
 
 export const SUMMARY_MAX_LENGTH = 600
+export const RECOMMENDATION_MAX_LENGTH = 600
 export const ACTION_COMMENT_MAX_LENGTH = 300
 
 /** Options remembered per audience. Nothing here identifies a patient. */
@@ -70,7 +71,6 @@ export interface ExportPreferences {
 	excludedActions: string[]
 	includeUnaffected: boolean
 	trendValue: TrendValue
-	showPost: boolean
 	showChange: boolean
 	includeTrialNotes: boolean
 	includeOverview: boolean
@@ -88,7 +88,6 @@ export function defaultPreferences(audience: ExportAudience): ExportPreferences 
 		excludedActions: [],
 		includeUnaffected: true,
 		trendValue: 'pre',
-		showPost: true,
 		showChange: true,
 		includeTrialNotes: true,
 		includeOverview: true,
@@ -101,7 +100,7 @@ export function defaultPreferences(audience: ExportAudience): ExportPreferences 
 		return { ...common, scopeKind: 'visit', includeMethod: false, includePercent: false }
 	}
 	if (audience === 'progress') {
-		return { ...common, rangePick: 'last4', showPost: false, includeMethod: false }
+		return { ...common, rangePick: 'last4', includeMethod: false }
 	}
 	return common
 }
@@ -165,7 +164,6 @@ function parsePreferences(
 		excludedActions: ALL_EXPORT_ACTIONS.filter((a) => savedExcluded.includes(a)),
 		includeUnaffected: bool(value.includeUnaffected, defaults.includeUnaffected),
 		trendValue: pick<TrendValue>(value.trendValue, ['pre', 'best'], defaults.trendValue),
-		showPost: bool(value.showPost, defaults.showPost),
 		showChange: bool(value.showChange, defaults.showChange),
 		includeTrialNotes: bool(value.includeTrialNotes, defaults.includeTrialNotes),
 		includeOverview: bool(value.includeOverview, defaults.includeOverview),
@@ -321,6 +319,7 @@ export function buildRequest(
 	affectedSide: Side,
 	comments: Record<string, string>,
 	summaryText: string,
+	recommendation: string,
 ): ExportRequest {
 	const p = selection.preferences
 	const summary = isSummaryAudience(audience)
@@ -335,15 +334,16 @@ export function buildRequest(
 		affected_side: affectedSide,
 		include_unaffected: p.includeUnaffected,
 		trend_value: p.trendValue,
-		show_post: summary && p.showPost,
+		show_post: false,
 		show_change: !summary && p.showChange,
-		include_trial_notes: p.includeTrialNotes,
+		include_trial_notes: !summary && p.includeTrialNotes,
 		include_overview: summary && p.includeOverview,
 		include_charts: summary && p.includeCharts && scope.kind === 'range',
 		include_method: summary && p.includeMethod,
 		include_best: summary && p.includeBest,
 		include_percent_unaffected: p.includePercent && p.includeUnaffected,
 		summary_text: summaryText.trim(),
+		recommendation: audience === 'progress' ? recommendation.trim() : '',
 		timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 	}
 }

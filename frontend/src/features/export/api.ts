@@ -33,6 +33,7 @@ export interface ExportRequest {
 	include_best: boolean
 	include_percent_unaffected: boolean
 	summary_text: string
+	recommendation: string
 	timezone: string
 }
 

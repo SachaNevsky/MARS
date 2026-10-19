@@ -3,14 +3,14 @@
 """Small vector drawings for the PDFs: metric charts, sparklines, status
 badges and the chart legend.
 
-Everything is black on white so it prints in greyscale: arms differ by line
-style and marker shape, and post-session values use hollow markers.
+Everything is black on white so it prints in greyscale: the affected arm has
+a solid line and circles, the unaffected arm a dashed line and squares.
 """
 
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 
 from reportlab.graphics.shapes import (
     Circle,
@@ -30,24 +30,27 @@ from app.reports.compute import (
     DECLINING,
     IMPROVING,
     PLATEAU,
-    Note,
     Point,
     Status,
     line_segments,
 )
 
 FONT = "Helvetica"
+FONT_BOLD = "Helvetica-Bold"
 INK = colors.HexColor("#111111")
 GRID = colors.HexColor("#d4d4d4")
 MUTED = colors.HexColor("#444444")
 PAPER = colors.white
 
 DASH = [3, 2]
-MARKER_RADIUS = 2.2
-SQUARE_SIZE = 4.2
+MARKER_RADIUS = 2.1
+MIN_MARKER_RADIUS = 0.9
+MARKER_SPACING = 2.6
 TICK_FONT_SIZE = 7
-DATE_TICKS = 4
 VALUE_TICKS = 4
+DATE_LABEL_GAP = 3
+ROTATION = 0.7071
+ROTATED_LABEL_SPACING = 9
 
 PLOT_LEFT = 28
 PLOT_RIGHT = 10
@@ -83,15 +86,6 @@ def tick_label(value: float, step: float) -> str:
     return f"{value:.2f}"
 
 
-def date_ticks(start: date, end: date) -> list[date]:
-    days = (end - start).days
-    if days <= 0:
-        return [start]
-    count = min(DATE_TICKS - 1, days)
-    ticks = [start + timedelta(days=round(days * i / count)) for i in range(count + 1)]
-    return sorted(set(ticks))
-
-
 @dataclass(frozen=True)
 class TimeAxis:
     start: date
@@ -106,31 +100,23 @@ class TimeAxis:
         return self.left + (day - self.start).days / days * (self.right - self.left)
 
 
-def _circle(x: float, y: float, filled: bool) -> Circle:
-    return Circle(
-        x,
-        y,
-        MARKER_RADIUS,
-        fillColor=INK if filled else PAPER,
-        strokeColor=INK,
-        strokeWidth=0.8,
-    )
+def _circle(x: float, y: float, radius: float = MARKER_RADIUS) -> Circle:
+    return Circle(x, y, radius, fillColor=INK, strokeColor=INK, strokeWidth=0.6)
 
 
-def _square(x: float, y: float, filled: bool) -> Rect:
-    half = SQUARE_SIZE / 2
+def _square(x: float, y: float, radius: float = MARKER_RADIUS) -> Rect:
+    side = radius * 1.8
     return Rect(
-        x - half,
-        y - half,
-        SQUARE_SIZE,
-        SQUARE_SIZE,
-        fillColor=INK if filled else PAPER,
-        strokeColor=INK,
-        strokeWidth=0.8,
+        x - side / 2, y - side / 2, side, side,
+        fillColor=INK, strokeColor=INK, strokeWidth=0.6,
     )
 
 
-def _polyline(coords: Sequence[tuple[float, float]], dashed: bool, width: float) -> PolyLine:
+def _polyline(
+    coords: Sequence[tuple[float, float]],
+    dashed: bool,
+    width: float,
+) -> PolyLine:
     flat = [value for pair in coords for value in pair]
     return PolyLine(
         flat,
@@ -141,12 +127,32 @@ def _polyline(coords: Sequence[tuple[float, float]], dashed: bool, width: float)
     )
 
 
-def _note_marker(x: float, y: float, label: str) -> Group:
-    width = 4 + stringWidth(label, FONT, 5.5)
-    return Group(
-        Rect(x - width / 2, y, width, 7, fillColor=PAPER, strokeColor=INK, strokeWidth=0.5),
-        String(x, y + 1.7, label, fontName=FONT, fontSize=5.5, textAnchor="middle", fillColor=INK),
-    )
+def _spaced(xs: Sequence[float], spacing: float) -> list[int]:
+    """Indexes of the positions to label, at least `spacing` apart.
+
+    The first and last positions are always kept; the ones in between are
+    dropped as needed so no two labels overlap.
+    """
+    if not xs:
+        return []
+    kept = [0]
+    for index in range(1, len(xs)):
+        if xs[index] - xs[kept[-1]] >= spacing:
+            kept.append(index)
+    last = len(xs) - 1
+    if kept[-1] != last:
+        while len(kept) > 1 and xs[last] - xs[kept[-1]] < spacing:
+            kept.pop()
+        kept.append(last)
+    return kept
+
+
+def _marker_radius(xs: Sequence[float]) -> float:
+    """Smaller markers when visits are close together on the axis."""
+    gaps = [b - a for a, b in zip(xs, xs[1:]) if b - a > 0]
+    if not gaps:
+        return MARKER_RADIUS
+    return max(MIN_MARKER_RADIUS, min(MARKER_RADIUS, min(gaps) / MARKER_SPACING))
 
 
 def metric_chart(
@@ -158,26 +164,37 @@ def metric_chart(
     metric: Metric,
     affected: Sequence[Point],
     unaffected: Sequence[Point],
-    post: Sequence[Point],
-    unaffected_post: Sequence[Point],
-    notes: Sequence[Note],
 ) -> Drawing:
-    """One metric over time on a proportional date axis."""
+    """One metric over time on a proportional date axis.
+
+    Every date with a value gets a tick. Labels sit flat when they all fit,
+    otherwise they are turned 45 degrees, and if there are still too many
+    some are left out so none overlap.
+    """
     drawing = Drawing(width, height)
-    bottom = PLOT_BOTTOM
-    top = height - PLOT_TOP
     axis = TimeAxis(start, end, PLOT_LEFT + PLOT_INSET, width - PLOT_RIGHT - PLOT_INSET)
     plot_left = PLOT_LEFT
     plot_right = width - PLOT_RIGHT
 
-    values = [p.value for p in [*affected, *unaffected, *post, *unaffected_post]]
-    if not values:
+    points = [*affected, *unaffected]
+    if not points:
         drawing.add(
             String(width / 2, height / 2, "No data", fontName=FONT, fontSize=8,
                    textAnchor="middle", fillColor=MUTED)
         )
         return drawing
 
+    days = sorted({p.visit.date for p in points})
+    labels = [short_date(day) for day in days]
+    label_width = max(stringWidth(label, FONT, TICK_FONT_SIZE) for label in labels)
+    xs = [axis.x(day) for day in days]
+    flat = len(_spaced(xs, label_width + DATE_LABEL_GAP)) == len(xs)
+    labelled = set(range(len(xs))) if flat else set(_spaced(xs, ROTATED_LABEL_SPACING))
+    bottom = PLOT_BOTTOM if flat else 6 + label_width * ROTATION + 4
+    top = height - PLOT_TOP
+    radius = _marker_radius(xs)
+
+    values = [p.value for p in points]
     ticks = nice_ticks(min(values), max(values), metric.decimals == 0)
     step = ticks[1] - ticks[0] if len(ticks) > 1 else 1.0
     low, high = ticks[0], ticks[-1]
@@ -192,19 +209,23 @@ def metric_chart(
                    fontSize=TICK_FONT_SIZE, textAnchor="end", fillColor=INK)
         )
 
-    date_marks = date_ticks(start, end)
-    for index, day in enumerate(date_marks):
-        x = axis.x(day)
-        label_x = x
-        anchor = "middle"
-        if len(date_marks) > 1 and index == 0:
-            anchor, label_x = "start", plot_left
-        elif len(date_marks) > 1 and index == len(date_marks) - 1:
-            anchor, label_x = "end", plot_right
+    for index, (x, label) in enumerate(zip(xs, labels)):
         drawing.add(Line(x, bottom, x, bottom - 2, strokeColor=INK, strokeWidth=0.5))
+        if index not in labelled:
+            continue
+        if not flat:
+            turned = Group(
+                String(0, 0, label, fontName=FONT, fontSize=TICK_FONT_SIZE,
+                       textAnchor="end", fillColor=INK)
+            )
+            turned.transform = (ROTATION, ROTATION, -ROTATION, ROTATION, x + 2, bottom - 5)
+            drawing.add(turned)
+            continue
+        half = stringWidth(label, FONT, TICK_FONT_SIZE) / 2
+        label_x = min(max(x, half), width - half)
         drawing.add(
-            String(label_x, bottom - 9, short_date(day), fontName=FONT, fontSize=TICK_FONT_SIZE,
-                   textAnchor=anchor, fillColor=INK)
+            String(label_x, bottom - 9, label, fontName=FONT, fontSize=TICK_FONT_SIZE,
+                   textAnchor="middle", fillColor=INK)
         )
 
     drawing.add(Line(plot_left, bottom, plot_right, bottom, strokeColor=INK, strokeWidth=0.6))
@@ -216,32 +237,20 @@ def metric_chart(
     unit_label.transform = (0, 1, -1, 0, 6, (bottom + top) / 2)
     drawing.add(unit_label)
 
-    def coords(points: Sequence[Point]) -> list[tuple[float, float]]:
-        return [(axis.x(p.visit.date), y(p.value)) for p in points]
+    def coords(series: Sequence[Point]) -> list[tuple[float, float]]:
+        return [(axis.x(p.visit.date), y(p.value)) for p in series]
 
     for segment in line_segments(unaffected):
         if len(segment) > 1:
             drawing.add(_polyline(coords(segment), dashed=True, width=0.9))
     for x, value_y in coords(unaffected):
-        drawing.add(_square(x, value_y, filled=True))
+        drawing.add(_square(x, value_y, radius))
 
     for segment in line_segments(affected):
         if len(segment) > 1:
             drawing.add(_polyline(coords(segment), dashed=False, width=1.1))
     for x, value_y in coords(affected):
-        drawing.add(_circle(x, value_y, filled=True))
-
-    for x, value_y in coords(unaffected_post):
-        drawing.add(_square(x, value_y, filled=False))
-    for x, value_y in coords(post):
-        drawing.add(_circle(x, value_y, filled=False))
-
-    numbers_by_date: dict[date, list[int]] = {}
-    for note in notes:
-        numbers_by_date.setdefault(note.date, []).append(note.number)
-    for day, numbers in numbers_by_date.items():
-        label = str(numbers[0]) if len(numbers) == 1 else f"{min(numbers)}-{max(numbers)}"
-        drawing.add(_note_marker(axis.x(day), height - 9, label))
+        drawing.add(_circle(x, value_y, radius))
 
     return drawing
 
@@ -285,6 +294,28 @@ def status_icon(status: Status, x: float, y: float) -> Group:
     )
 
 
+def headline_drawing(
+    label: str, parts: Sequence[tuple[Status, str]], width: float, font_size: float
+) -> Drawing:
+    """A headline line: bold label, then each status icon with its text."""
+    title = f"{label}:"
+    gap = 10.0
+    needed = stringWidth(title, FONT_BOLD, font_size) + sum(
+        10 + stringWidth(part, FONT, font_size) + gap for _, part in parts
+    )
+    size = font_size * min(1.0, width / needed) if needed > 0 else font_size
+    drawing = Drawing(width, size + 4)
+    baseline = 2.5
+    drawing.add(String(0, baseline, title, fontName=FONT_BOLD, fontSize=size, fillColor=INK))
+    x = stringWidth(title, FONT_BOLD, size) + 6
+    for status, part in parts:
+        drawing.add(status_icon(status, x, baseline - 0.5))
+        x += 10
+        drawing.add(String(x, baseline, part, fontName=FONT, fontSize=size, fillColor=INK))
+        x += stringWidth(part, FONT, size) + gap
+    return drawing
+
+
 def status_badge(status: Status, width: float, font_size: float) -> Drawing:
     drawing = Drawing(width, 9)
     drawing.add(status_icon(status, 0, 1))
@@ -296,8 +327,6 @@ def status_badge(status: Status, width: float, font_size: float) -> Drawing:
 class LegendOptions:
     affected_label: str
     unaffected_label: str | None
-    show_post: bool
-    show_notes: bool
 
 
 def legend(options: LegendOptions, width: float, font_size: float) -> Drawing:
@@ -312,28 +341,16 @@ def legend(options: LegendOptions, width: float, font_size: float) -> Drawing:
         x += stringWidth(text, FONT, font_size) + 12
 
     drawing.add(Line(x, middle, x + 20, middle, strokeColor=INK, strokeWidth=1.1))
-    drawing.add(_circle(x + 10, middle, filled=True))
+    drawing.add(_circle(x + 10, middle))
     x += 24
     label(options.affected_label)
 
     if options.unaffected_label is not None:
-        drawing.add(Line(x, middle, x + 20, middle, strokeColor=INK, strokeWidth=0.9, strokeDashArray=DASH))
-        drawing.add(_square(x + 10, middle, filled=True))
+        drawing.add(
+            Line(x, middle, x + 20, middle, strokeColor=INK, strokeWidth=0.9, strokeDashArray=DASH)
+        )
+        drawing.add(_square(x + 10, middle))
         x += 24
         label(options.unaffected_label)
-
-    if options.show_post:
-        drawing.add(_circle(x + 3, middle, filled=False))
-        x += 4
-        if options.unaffected_label is not None:
-            drawing.add(_square(x + 6, middle, filled=False))
-            x += 6
-        x += 6
-        label("Post-session value (not used for status)")
-
-    if options.show_notes:
-        drawing.add(_note_marker(x + 4, middle - 3.5, "1"))
-        x += 11
-        label("Trial note")
 
     return drawing

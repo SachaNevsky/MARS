@@ -264,8 +264,7 @@ async def export_pdf(
             affected_side,
             data.trend_value,
             data.include_unaffected,
-            data.show_post,
-            data.include_trial_notes,
+            False,
         )
         options = SummaryOptions(
             audience="Handover" if data.audience == "handover" else "Progress",
@@ -278,9 +277,8 @@ async def export_pdf(
             include_best=data.include_best,
             include_percent=data.include_percent_unaffected,
             include_unaffected=data.include_unaffected,
-            show_post=data.show_post,
-            include_notes=data.include_trial_notes,
             summary_text=data.summary_text,
+            recommendation=data.recommendation,
         )
         pdf = await run_in_threadpool(render_patient_summary, context, summary, options)
 
